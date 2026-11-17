@@ -12,4 +12,4 @@ endif()
 project ("LBM-CFD" LANGUAGES CXX)
 
 
-add_executable("LBM-CFD" main.cpp)
+add_executable("LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp")
