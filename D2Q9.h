@@ -1,3 +1,4 @@
+#pragma once
 #include <iostream>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@ class D2Q9 {
 		float r;
 		float init_ux;
 		float init_uy;
+		float init_rho;
 		float Fx;
 		bool ext_f;
 		float* f; //float : 4Bytes
@@ -26,12 +28,9 @@ class D2Q9 {
 		float* uy_time;
 		float* f_sh;
 
-		D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy, float Fx, bool ext_f);
+		D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy,float init_rho, float Fx, bool ext_f);
 
-
-		void collision();
-		void stream();
-		void update();
+		void step();
 	private:
 		struct {
 			short x;
@@ -49,4 +48,7 @@ class D2Q9 {
 			float Fy,
 			float tau
 		);
+		void collision();
+		void stream();
+		void update();
 };

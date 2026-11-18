@@ -29,7 +29,7 @@ void D2Q9::initialize_ptr() {
 			//test1:simulate some disturb
 			//pointer_to_rho[i * Nx + j] =
 			//	(i == Ny / 2 && j == Nx / 2) ? 1.1f : 1.0f;
-			rho[i * Nx + j] = 1.0f;
+			rho[i * Nx + j] = init_rho;
 			ux[i * Nx + j] = init_ux;
 			uy[i * Nx + j] = init_uy;
 			for (int k = 0;k < 9;k++) {
@@ -103,12 +103,13 @@ void D2Q9::initialize() {
 
 }
 
-D2Q9::D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy, float Fx, bool ext_f) {
+D2Q9::D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy,float init_rho, float Fx, bool ext_f) {
 	this ->Nx = Nx;
 	this ->Ny = Ny;
 	this ->r = r;
 	this -> init_ux = init_ux;
 	this -> init_uy = init_uy;
+	this->init_rho = init_rho;
 	this -> Fx = Fx;
 	this ->ext_f  = ext_f;
 	this->f = (float*)malloc(this->Nx * this->Ny * 9 * sizeof(float)); //float : 4Bytes
@@ -210,4 +211,10 @@ void D2Q9::update() {
 			}
 		}
 	}
+}
+
+void D2Q9::step() {
+	this->collision();
+	this->stream();
+	this->update();
 }

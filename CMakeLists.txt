@@ -3,6 +3,7 @@
 #
 cmake_minimum_required (VERSION 3.10)
 
+
 # 如果支持，请为 MSVC 编译器启用热重载。
 if (POLICY CMP0141)
   cmake_policy(SET CMP0141 NEW)
@@ -10,6 +11,19 @@ if (POLICY CMP0141)
 endif()
 
 project ("LBM-CFD" LANGUAGES CXX)
+add_executable("LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp")
 
+find_package(VTK REQUIRED COMPONENTS
+    CommonCore
+    CommonDataModel
+    IOXML
+)
 
-add_executable("LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp")
+target_link_libraries("LBM-CFD" PRIVATE
+    ${VTK_LIBRARIES}
+)
+
+vtk_module_autoinit(
+    TARGETS LBM
+    MODULES ${VTK_LIBRARIES}
+)
