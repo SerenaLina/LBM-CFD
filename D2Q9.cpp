@@ -103,15 +103,18 @@ void D2Q9::initialize() {
 
 }
 
-D2Q9::D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy,float init_rho, float Fx, bool ext_f) {
+D2Q9::D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy,float init_rho, float* fx_field, float* fy_field, bool glb_f, float ux_in, float uy_in){
 	this ->Nx = Nx;
 	this ->Ny = Ny;
 	this ->r = r;
 	this -> init_ux = init_ux;
 	this -> init_uy = init_uy;
 	this->init_rho = init_rho;
-	this -> Fx = Fx;
-	this ->ext_f  = ext_f;
+	this->fx_field = fx_field;
+	this->fy_field = fy_field;
+	this->glb_f = glb_f;
+	this->ux_in = ux_in;
+	this->uy_in = uy_in;
 	this->f = (float*)malloc(this->Nx * this->Ny * 9 * sizeof(float)); //float : 4Bytes
 	this->f_next = (float*)malloc(this->Nx * this->Ny * 9 * sizeof(float)); //float : 4Bytes
 	this->rho = (float*)malloc(this->Nx * this->Ny * sizeof(float));
@@ -123,6 +126,8 @@ D2Q9::D2Q9(int Nx, int Ny, float r, float init_ux, float init_uy,float init_rho,
 	rho_time = (float*)malloc(this->Nx * this->Ny * sizeof(float));
 	ux_time = (float*)malloc(this->Nx * this->Ny * sizeof(float));
 	uy_time = (float*)malloc(this->Nx * this->Ny * sizeof(float));
+	vorticity = (float*)malloc(Nx * Ny * sizeof(float));
+	memset(vorticity, 0, Nx * Ny * sizeof(float));
 	memset(this->solid, 0, this->Nx * this->Ny * sizeof(bool));
 	memset(this->f_next, 0, this->Nx * this->Ny * 9 * sizeof(float));
 	memset(rho, 0, this->Nx * this->Ny * sizeof(float));
@@ -162,14 +167,14 @@ void D2Q9::collision() {
 				sum_x += f[(y * Nx + x) * 9 + i] * e_i[i].x;
 				sum_y += f[(y * Nx + x) * 9 + i] * e_i[i].y;
 			}
-			ux_time[y * Nx + x] = (sum_x + 0.5f * Fx) / rho_time[y * Nx + x];
-			uy_time[y * Nx + x] = sum_y / rho_time[y * Nx + x];
+			ux_time[y * Nx + x] = (sum_x + 0.5f * fx_field[y * Nx + x]) / rho_time[y * Nx + x];
+			uy_time[y * Nx + x] = (sum_y + 0.5f * fy_field[y * Nx + x] )/ rho_time[y * Nx + x];
 			for (int i = 0;i < 9;i++) {
 				float vec_mul = e_i[i].x * ux_time[y * Nx + x] + e_i[i].y * uy_time[y * Nx + x];
 				f_eq[(y * Nx + x) * 9 + i] = w_i[i] * rho_time[y * Nx + x] * (1 + 3 * (vec_mul)+(9.0f / 2.0f) * (vec_mul) * (vec_mul)-(3.0f / 2.0f) * (uy_time[y * Nx + x] * uy_time[y * Nx + x] + ux_time[y * Nx + x] * ux_time[y * Nx + x]));
 				// external force with GUO
-				if (ext_f) {
-					float force_term = guo_force(i, ux_time[y * Nx + x], uy_time[y * Nx + x], Fx, 0, r);
+				if (fx_field[y*Nx + x] || fy_field[y * Nx + x]) {
+					float force_term = guo_force(i, ux_time[y * Nx + x], uy_time[y * Nx + x], fx_field[y * Nx + x], fy_field[y * Nx + x], r);
 					f_sh[(y * Nx + x) * 9 + i] = f[(y * Nx + x) * 9 + i] - (1.0f / r) * (f[(y * Nx + x) * 9 + i] - f_eq[(y * Nx + x) * 9 + i]) + force_term;
 				}
 				else {
@@ -182,33 +187,50 @@ void D2Q9::collision() {
 
 void D2Q9::stream() {
 
-	// pull stream:get data from the neighbor point.
+	// push stream:get data from the neighbor point.
 	for (int y = 0;y < Ny;y++) {
 		for (int x = 0;x < Nx;x++) {
 			if (solid[y * Nx + x]) {
 				continue;
 			}
 			for (int i = 0;i < 9;i++) {
-				// assume that the boundary is periodic
-				int nx = (x + e_i[i].x + Nx) % Nx;
-				int ny = (y + e_i[i].y + Ny) % Ny;
-				if (solid[ny * Nx + nx]) {
-					f_next[(y * Nx + x) * 9 + oppsite[i]] = f_sh[(y * Nx + x) * 9 + i];
+				int nx = x + e_i[i].x ;
+				int ny = y + e_i[i].y ;
+				if (nx >= 0 && nx < Nx && ny >= 0 && ny < Ny) {
+					if (solid[ny * Nx + nx]) {
+						f_next[(y * Nx + x) * 9 + oppsite[i]] = f_sh[(y * Nx + x) * 9 + i];
+					}
+					else {
+						f_next[(ny * Nx + nx) * 9 + i] = f_sh[(y * Nx + x) * 9 + i];
+					}
 				}
-				else {
-					f_next[(ny * Nx + nx) * 9 + i] = f_sh[(y * Nx + x) * 9 + i];
-				}
+
 			}
 		}
+
 	}
+	this->ZouheBoundaryUpdate();
 }
 
 void D2Q9::update() {
+	memset(rho_time, 0, Nx * Ny * sizeof(float));
+	memset(ux_time, 0, Nx * Ny * sizeof(float));
+	memset(uy_time, 0, Nx * Ny * sizeof(float));
 	for (int y = 0;y < Ny;y++) {
 		for (int x = 0;x < Nx;x++) {
+			if (solid[y * Nx + x]) {
+				continue;
+			}
+			float sum_x = 0.0f;
+			float sum_y = 0.0f;
 			for (int i = 0;i < 9;i++) {
 				f[(y * Nx + x) * 9 + i] = f_next[(y * Nx + x) * 9 + i];
+				rho_time[y * Nx + x] += f_next[(y * Nx + x) * 9 + i];
+				sum_x += f_next[(y * Nx + x) * 9 + i] * e_i[i].x;
+				sum_y += f_next[(y * Nx + x) * 9 + i] * e_i[i].y;
 			}
+			ux_time[y * Nx + x] = (sum_x + 0.5f * fx_field[y * Nx + x]) / rho_time[y * Nx + x];
+			uy_time[y * Nx + x] = (sum_y + 0.5f * fy_field[y * Nx + x]) / rho_time[y * Nx + x];
 		}
 	}
 }
@@ -217,4 +239,85 @@ void D2Q9::step() {
 	this->collision();
 	this->stream();
 	this->update();
+	this->CalculateVorticity();
+}
+
+float D2Q9::ZouheRho(float f0, float f2, float f4, float f3, float f6, float f7,float ux) {
+	return (1.0f / (1 - ux)) * (f0 + f2 + f4 + 2 * (f3 + f6 + f7));
+}
+
+float D2Q9::ZouheRhoOut(
+	float f0, float f2, float f4,
+	float f1, float f5, float f8,
+	float rho
+) {
+	return -1.0f +
+		(f0 + f2 + f4 + 2.0f * (f1 + f5 + f8)) / rho;
+}
+
+void D2Q9::ZouheBoundaryUpdate() {
+	for (int y = 0;y < Ny;y++) {
+		for (int x = 0; x < Nx;x++) {
+			if (x == 0) {
+				float Zrho = ZouheRho(f_next[(y * Nx + x) * 9 + 0], f_next[(y * Nx + x) * 9 + 2], f_next[(y * Nx + x) * 9 + 4], f_next[(y * Nx + x) * 9 + 3], f_next[(y * Nx + x) * 9 + 6], f_next[(y * Nx + x) * 9 + 7], ux_in);
+				f_next[(y * Nx + x) * 9 + 1] = f_next[(y * Nx + x) * 9 + 3] + (2.0f / 3.0f) * Zrho * ux_in;
+				f_next[(y * Nx + x) * 9 + 5] = f_next[(y * Nx + x) * 9 + 7] - (1.0f / 2.0f) * (f_next[(y * Nx + x) * 9 + 2] - f_next[(y * Nx + x) * 9 + 4]) + (1.0f / 6.0f) * Zrho * ux_in + (1.0f / 2.0f) * Zrho * uy_in;
+				f_next[(y * Nx + x) * 9 + 8] = f_next[(y * Nx + x) * 9 + 6] + (1.0f / 2.0f) * (f_next[(y * Nx + x) * 9 + 2] - f_next[(y * Nx + x) * 9 + 4]) + (1.0f / 6.0f) * Zrho * ux_in - (1.0f / 2.0f) * Zrho * uy_in;
+			}
+			else if (x == Nx - 1 && Nx >= 2) {
+
+				float rho_out = 1.0f;
+
+				float ux_out = ZouheRhoOut(
+					f_next[(y * Nx + x) * 9 + 0],
+					f_next[(y * Nx + x) * 9 + 2],
+					f_next[(y * Nx + x) * 9 + 4],
+					f_next[(y * Nx + x) * 9 + 1],
+					f_next[(y * Nx + x) * 9 + 5],
+					f_next[(y * Nx + x) * 9 + 8],
+					rho_out
+				);
+
+				float uy_out = 0.0f;
+
+				f_next[(y * Nx + x) * 9 + 3] =
+					f_next[(y * Nx + x) * 9 + 1]
+					- (2.0f / 3.0f) * rho_out * ux_out;
+
+				f_next[(y * Nx + x) * 9 + 6] =
+					f_next[(y * Nx + x) * 9 + 8]
+					+ 0.5f * (f_next[(y * Nx + x) * 9 + 4] - f_next[(y * Nx + x) * 9 + 2])
+					- (1.0f / 6.0f) * rho_out * ux_out
+					+ 0.5f * rho_out * uy_out;
+
+				f_next[(y * Nx + x) * 9 + 7] =
+					f_next[(y * Nx + x) * 9 + 5]
+					+ 0.5f * (f_next[(y * Nx + x) * 9 + 2] - f_next[(y * Nx + x) * 9 + 4])
+					- (1.0f / 6.0f) * rho_out * ux_out
+					- 0.5f * rho_out * uy_out;
+			}
+		}
+	}
+}
+
+void D2Q9::CalculateVorticity() {
+	for (int y = 1; y < Ny - 1; y++) {
+		for (int x = 1; x < Nx - 1; x++) {
+
+			int id = y * Nx + x;
+
+			if (solid[id]) {
+				vorticity[id] = 0.0f;
+				continue;
+			}
+
+			float duy_dx =
+				(uy_time[id + 1] - uy_time[id - 1]) / 2.0f;
+
+			float dux_dy =
+				(ux_time[id + Nx] - ux_time[id - Nx]) / 2.0f;
+
+			vorticity[id] = duy_dx - dux_dy;
+		}
+	}
 }
