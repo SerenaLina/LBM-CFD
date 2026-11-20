@@ -10,6 +10,7 @@
 out/
 build/
 cmake-build-*/
+output/
 
 # Compiled files
 *.obj

@@ -9,9 +9,28 @@ if (POLICY CMP0141)
   cmake_policy(SET CMP0141 NEW)
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<AND:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>,$<$<CONFIG:Debug,RelWithDebInfo>:EditAndContinue>,$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>>")
 endif()
+if (POLICY CMP0074)
+  cmake_policy(SET CMP0074 NEW)
+endif()
+set(CUDAToolkit_ROOT
+    "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2"
+)
+set(CMAKE_CUDA_COMPILER
+    "${CUDAToolkit_ROOT}/bin/nvcc.exe"
+)
 
-project ("LBM-CFD" LANGUAGES CXX)
-add_executable("LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp")
+# Make CUDA headers visible to both CMake-generated IntelliSense and targets
+# that include D2Q9.cuh through a host-compiled source file.
+set(CUDA_INCLUDE_DIR "${CUDAToolkit_ROOT}/include")
+include_directories(
+    "${CUDA_INCLUDE_DIR}"
+    "${CUDA_INCLUDE_DIR}/cccl"
+)
+
+
+project ("LBM-CFD" LANGUAGES CXX CUDA)
+
+find_package(CUDAToolkit REQUIRED)
 
 find_package(VTK REQUIRED COMPONENTS
     CommonCore
@@ -19,11 +38,39 @@ find_package(VTK REQUIRED COMPONENTS
     IOXML
 )
 
-target_link_libraries("LBM-CFD" PRIVATE
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CUDA_STANDARD 17)
+
+set(CMAKE_CUDA_ARCHITECTURES 89)
+
+
+add_executable("CXX-LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp")
+add_executable("cuda-LBM_CFD" main.cu "D2Q9.cu" "D2Q9.cuh" "VtkVisual.cpp" "VtkVisual.h")
+
+# Make the CUDA headers visible to Visual Studio IntelliSense as well as nvcc.
+target_include_directories(cuda-LBM_CFD PRIVATE
+    "${CUDA_INCLUDE_DIR}"
+    "${CUDA_INCLUDE_DIR}/cccl"
+    ${VTK_INCLUDE_DIRS}
+)
+target_link_libraries("cuda-LBM_CFD" PRIVATE CUDA::cudart)
+
+target_include_directories(CXX-LBM-CFD PRIVATE
+    ${VTK_INCLUDE_DIRS}
+)
+
+
+target_compile_definitions(cuda-LBM_CFD PRIVATE CUDA_LBM_CFD)
+
+target_link_libraries("CXX-LBM-CFD" PRIVATE
+    ${VTK_LIBRARIES}
+)
+
+target_link_libraries("cuda-LBM_CFD" PRIVATE
     ${VTK_LIBRARIES}
 )
 
 vtk_module_autoinit(
-    TARGETS LBM
+    TARGETS CXX-LBM-CFD cuda-LBM_CFD
     MODULES ${VTK_LIBRARIES}
 )

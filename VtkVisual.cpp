@@ -1,53 +1,55 @@
 #include "VtkVisual.h"
+#include "D2Q9.cuh"
+#include <vtkImageData.h>
+#include <vtkPointData.h>
+#include <vtkFloatArray.h>
+#include <vtkNew.h>
+#include <vtkXMLImageDataWriter.h>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <vector>
 
-Vtk_D2Q9::Vtk_D2Q9(D2Q9& grid) : grid(grid) {
-	image->SetDimensions(grid.Nx, grid.Ny, 1);
-	image->SetSpacing(1.0, 1.0, 1.0);
-	image->SetOrigin(0.0, 0.0, 0.0);
-	uxArray->SetName("ux");
-	uxArray->SetNumberOfComponents(1);
-	uxArray->SetNumberOfTuples(grid.Nx * grid.Ny);
+struct Vtk_D2Q9::Impl {
+    vtkNew<vtkImageData> image;
+    vtkNew<vtkFloatArray> valArray;
+    vtkNew<vtkFloatArray> uxArray;
+    vtkNew<vtkXMLImageDataWriter> writer;
+};
 
-	rhoArray->SetName("rho");
-	rhoArray->SetNumberOfComponents(1);
-	rhoArray->SetNumberOfTuples(grid.Nx * grid.Ny);
-
-	uyArray->SetName("uy");
-	uyArray->SetNumberOfComponents(1);
-	uyArray->SetNumberOfTuples(grid.Nx * grid.Ny);
-
-	valArray->SetName("val");
-	valArray->SetNumberOfComponents(1);
-	valArray->SetNumberOfTuples(grid.Nx * grid.Ny);
-
+Vtk_D2Q9::Vtk_D2Q9(D2Q9& grid) : grid(grid), impl(new Impl) {
+    impl->image->SetDimensions(grid.Nx, grid.Ny, 1);
+    impl->image->SetSpacing(1.0, 1.0, 1.0);
+    impl->image->SetOrigin(0.0, 0.0, 0.0);
+    impl->valArray->SetName("vorticity");
+    impl->valArray->SetNumberOfComponents(1);
+    impl->valArray->SetNumberOfTuples(grid.Nx * grid.Ny);
+    impl->uxArray->SetName("ux");
+    impl->uxArray->SetNumberOfComponents(1);
+    impl->uxArray->SetNumberOfTuples(grid.Nx * grid.Ny);
 }
 
-void Vtk_D2Q9::Draw(int step) {
-    int n = grid.Nx * grid.Ny;
+Vtk_D2Q9::~Vtk_D2Q9() { delete impl; }
 
-    for (int i = 0; i < n; i++) {
-        rhoArray->SetValue(i, grid.rho_time[i]);
-        uxArray->SetValue(i, grid.ux_time[i]);
-        uyArray->SetValue(i, grid.uy_time[i]);
-        valArray->SetValue(i, grid.vorticity[i]);
+void Vtk_D2Q9::Draw(int step) {
+    const int n = grid.Nx * grid.Ny;
+    std::vector<float> h_ux(static_cast<size_t>(n));
+    CUDA_CHECK(cudaMemcpy(
+        h_ux.data(),
+        grid.ux_time,
+        static_cast<size_t>(n) * sizeof(float),
+        cudaMemcpyDeviceToHost));
+
+    for (int i = 0; i < n; ++i) {
+        impl->uxArray->SetValue(i, h_ux[static_cast<size_t>(i)]);
+        impl->valArray->SetValue(i, grid.vorticity[i]);
     }
 
-    image->GetPointData()->AddArray(rhoArray);
-    image->GetPointData()->AddArray(uxArray);
-    image->GetPointData()->AddArray(uyArray);
-    image->GetPointData()->AddArray(valArray);
-
+    impl->image->GetPointData()->AddArray(impl->valArray);
+    impl->image->GetPointData()->AddArray(impl->uxArray);
     std::ostringstream filename;
-    filename << "D:/projects/LBM-CFD/rho_"
-        << std::setw(6) << std::setfill('0') << step
-        << ".vti";
-
-    writer->SetFileName(filename.str().c_str());
-    writer->SetInputData(image);
-
-    int result = writer->Write();
-
-    std::cout << "Step: " << step
-        << ", Write result: " << result
-        << ", File: " << filename.str() << '\n';
+    filename << "D:/projects/LBM-CFD/output/rho_" << std::setw(6) << std::setfill('0') << step << ".vti";
+    impl->writer->SetFileName(filename.str().c_str());
+    impl->writer->SetInputData(impl->image);
+    std::cout << "Step: " << step << ", Write result: " << impl->writer->Write() << ", File: " << filename.str() << '\n';
 }

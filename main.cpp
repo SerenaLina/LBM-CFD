@@ -2,6 +2,7 @@
 #include "VtkVisual.h"
 
 #include <iostream>
+#include <fstream>
 #include <iomanip>
 #include <algorithm>
 #include <cmath>
@@ -137,7 +138,7 @@ int main() {
             2000, 3000, 4500, 5000
     };
 
-    for (int step = 1; step <= 5000; step++) {
+    for (int step = 1; step <= MAX_STEPS; step++) {
         grid.step();
 
         if (std::find(outputSteps.begin(),
