@@ -32,6 +32,11 @@ compile_commands.json
 # Debug and logs
 *.log
 *.tmp
+*.pdf
+*.csv
+*.ncu-rep
+*.png
+
 
 # OS
 .DS_Store
