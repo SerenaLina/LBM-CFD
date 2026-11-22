@@ -1,6 +1,7 @@
 #pragma once
 class D2Q9;
 class D3Q15;
+class D3Q19;
 
 class Vtk_D2Q9 {
 public:
@@ -18,6 +19,17 @@ public:
     D3Q15& grid;
     explicit Vtk_D3Q15(D3Q15& grid);
     ~Vtk_D3Q15();
+    void Draw(int step);
+private:
+    struct Impl;
+    Impl* impl;
+};
+
+class Vtk_D3Q19 {
+public:
+    D3Q19& grid;
+    explicit Vtk_D3Q19(D3Q19& grid);
+    ~Vtk_D3Q19();
     void Draw(int step);
 private:
     struct Impl;
