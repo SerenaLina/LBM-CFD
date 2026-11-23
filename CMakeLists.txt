@@ -38,14 +38,16 @@ find_package(VTK REQUIRED COMPONENTS
     IOXML
 )
 
+find_package(assimp CONFIG REQUIRED)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CUDA_STANDARD 17)
 
 set(CMAKE_CUDA_ARCHITECTURES 89)
 
 
-add_executable("CXX-LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp")
-add_executable("cuda-LBM_CFD" main.cu "D3Q19.cu" "D3Q19.cuh" "D3Q15.cu" "D3Q15.cuh" "VtkVisual.cpp" "VtkVisual.h")
+add_executable("CXX-LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp" "Analyzer.h" "Analyzer.cpp")
+add_executable("cuda-LBM_CFD" main.cu "D3Q19.cu" "D3Q19.cuh" "Benchmark.cu" "Benchmark.cuh" "D3Q15.cu" "D3Q15.cuh" "VtkVisual.cpp" "VtkVisual.h" "STLLoader.cuh" "STLLoader.cu" "Analyzer.h" "Analyzer.cpp")
 
 # Make the CUDA headers visible to Visual Studio IntelliSense as well as nvcc.
 target_include_directories(cuda-LBM_CFD PRIVATE
@@ -53,7 +55,7 @@ target_include_directories(cuda-LBM_CFD PRIVATE
     "${CUDA_INCLUDE_DIR}/cccl"
     ${VTK_INCLUDE_DIRS}
 )
-target_link_libraries("cuda-LBM_CFD" PRIVATE CUDA::cudart)
+target_link_libraries("cuda-LBM_CFD" PRIVATE CUDA::cudart assimp::assimp)
 
 target_include_directories(CXX-LBM-CFD PRIVATE
     ${VTK_INCLUDE_DIRS}

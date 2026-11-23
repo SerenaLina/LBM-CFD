@@ -8,7 +8,7 @@
 
 #define D3Q19_NUM_FUNCTION 19
 #ifndef MAX_STEPS
-#define MAX_STEPS 30000
+#define MAX_STEPS 3000
 #endif
 #define D3Q19_MAX_STEPS MAX_STEPS
 

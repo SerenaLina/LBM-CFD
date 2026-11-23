@@ -2,6 +2,7 @@
 class D2Q9;
 class D3Q15;
 class D3Q19;
+class Benchmark;
 
 class Vtk_D2Q9 {
 public:
@@ -29,9 +30,11 @@ class Vtk_D3Q19 {
 public:
     D3Q19& grid;
     explicit Vtk_D3Q19(D3Q19& grid);
+    explicit Vtk_D3Q19(Benchmark& grid);
     ~Vtk_D3Q19();
     void Draw(int step);
 private:
+    Benchmark* benchmark;
     struct Impl;
     Impl* impl;
 };

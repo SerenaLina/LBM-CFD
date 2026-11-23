@@ -1,14 +1,17 @@
-#include "D3Q15.cuh"
 #include "D3Q19.cuh"
 #include "VtkVisual.h"
 #include <iostream>
+#include "Benchmark.cuh"
+#include "Analyzer.h"
 
-
-
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+#include "STLLoader.cuh"
 int main() {
 	int Nx = 101;
 	int Ny = 50;
-	int Nz = 50;
+	int Nz = 100;
 	float r = 0.507f;
 	float init_ux = 0.0f;
 	float init_uy = 0.0f;
@@ -24,60 +27,15 @@ int main() {
 	float uy_in = 0.0f;
 	float uz_in = 0.0f;
 	float init_rho = 1.0f;
-	D3Q19 grid(Nx, Ny,Nz, r, init_ux, init_uy,init_uz,init_rho, Fx.data(), Fy.data(),Fz.data(), glb_f, ux_in, uy_in,uz_in);
-
-	for (int z = 0; z < Nz; z++) {
-		for (int y = 0; y < Ny; y++) {
-			for (int x = 0; x < Nx; x++) {
-				const size_t cell =
-					(static_cast<size_t>(z) * Ny + y) * Nx + x;
-
-				if (y == 0 || y == Ny - 1 ||
-					z == 0 || z == Nz - 1) {
-					h_solid[cell] = 1;
-				}
-			}
-		}
-	}
-
-	float cx = 30.0f;
-	float cy = 20.0f;
-	float cz = 25.0f;
-	float R = 7.0f;
-
-	for (int z = 0; z < Nz; z++) {
-		for (int y = 0; y < Ny; y++) {
-			for (int x = 0; x < Nx; x++) {
-
-				const size_t cell =
-					(static_cast<size_t>(z) * Ny + y) * Nx + x;
-
-				if (y == 0 || y == Ny - 1 ||
-					z == 0 || z == Nz - 1) {
-					h_solid[cell] = 1;
-				}
-
-				float dx = x - cx;
-				float dy = y - cy;
-				float dz = z - cz;
-
-				if (dx * dx + dy * dy + dz * dz <= R * R) {
-					h_solid[cell] = 1;
-				}
-			}
-		}
-	}
-	CUDA_CHECK(cudaMemcpy(
-		grid.solid,
-		h_solid.data(),
-		cells * sizeof(unsigned char),
-		cudaMemcpyHostToDevice));
+	STLLoader loader("../../../stl/file-1688306177024.stl",2.0f);
+	Benchmark grid(Nx, Ny, Nz, r, init_ux, init_uy, init_uz, init_rho, Fx.data(), Fy.data(), Fz.data(), glb_f, ux_in, uy_in, uz_in, loader, 40.0f);
+	loader.Draw(grid);
 	Vtk_D3Q19 v(grid);
 	for (int step = 1; step <= MAX_STEPS; step++) {
 		grid.step();
-		if (step % 50 == 0) {
-			v.Draw(step);
-		}
+		v.Draw(step);
 	}
+	Analyzer a("D:/projects/LBM-CFD/output/");
+	a.analyze();
 	return 0;
 }
