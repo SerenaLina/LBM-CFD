@@ -1,9 +1,10 @@
 #include "D3Q15.cuh"
 
+namespace lbm::d3q15 {
 
-__constant__ D3Q15::e c_e_i[NUM_FUNCTION];
-__constant__ float c_w_i[NUM_FUNCTION];
-__constant__ int oppsite[NUM_FUNCTION] = { 0,4,5,6,1,2,3,14,13,12,11,10,9,8,7 };
+__constant__ D3Q15::e c_e_i[kNumDirections];
+__constant__ float c_w_i[kNumDirections];
+__constant__ int oppsite[kNumDirections] = { 0,4,5,6,1,2,3,14,13,12,11,10,9,8,7 };
 
 __device__ float guo_force(
 	int i,
@@ -38,15 +39,15 @@ void ZouheInletX(float* f, float ux, float uy, float uz, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float rho = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 2] + f[cell * NUM_FUNCTION + 3] + f[cell * NUM_FUNCTION + 5] + f[cell * NUM_FUNCTION + 6]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 4] + f[cell * NUM_FUNCTION + 11] + f[cell * NUM_FUNCTION + 12] + f[cell * NUM_FUNCTION + 13] + f[cell * NUM_FUNCTION + 14])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 2] + f[cell * kNumDirections + 3] + f[cell * kNumDirections + 5] + f[cell * kNumDirections + 6]
+		+ 2.0f * (f[cell * kNumDirections + 4] + f[cell * kNumDirections + 11] + f[cell * kNumDirections + 12] + f[cell * kNumDirections + 13] + f[cell * kNumDirections + 14])
 		) / (1.0f - ux);
 
-	f[cell * NUM_FUNCTION + 1] = f[cell * NUM_FUNCTION + 4] + (2.0f / 3.0f) * rho * ux;
-	f[cell * NUM_FUNCTION + 7] = f[cell * NUM_FUNCTION + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
-	f[cell * NUM_FUNCTION + 8] = f[cell * NUM_FUNCTION + 13] + (1.0f / 12.0f) * rho * (ux + uy - uz);
-	f[cell * NUM_FUNCTION + 9] = f[cell * NUM_FUNCTION + 12] + (1.0f / 12.0f) * rho * (ux - uy + uz);
-	f[cell * NUM_FUNCTION + 10] = f[cell * NUM_FUNCTION + 11] + (1.0f / 12.0f) * rho * (ux - uy - uz);
+	f[cell * kNumDirections + 1] = f[cell * kNumDirections + 4] + (2.0f / 3.0f) * rho * ux;
+	f[cell * kNumDirections + 7] = f[cell * kNumDirections + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
+	f[cell * kNumDirections + 8] = f[cell * kNumDirections + 13] + (1.0f / 12.0f) * rho * (ux + uy - uz);
+	f[cell * kNumDirections + 9] = f[cell * kNumDirections + 12] + (1.0f / 12.0f) * rho * (ux - uy + uz);
+	f[cell * kNumDirections + 10] = f[cell * kNumDirections + 11] + (1.0f / 12.0f) * rho * (ux - uy - uz);
 }
 
 __device__ __forceinline__
@@ -56,15 +57,15 @@ void ZouheInletY(float* f, float ux, float uy, float uz, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float rho = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 1] + f[cell * NUM_FUNCTION + 3] + f[cell * NUM_FUNCTION + 4] + f[cell * NUM_FUNCTION + 6]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 5] + f[cell * NUM_FUNCTION + 9] + f[cell * NUM_FUNCTION + 10] + f[cell * NUM_FUNCTION + 13] + f[cell * NUM_FUNCTION + 14])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 1] + f[cell * kNumDirections + 3] + f[cell * kNumDirections + 4] + f[cell * kNumDirections + 6]
+		+ 2.0f * (f[cell * kNumDirections + 5] + f[cell * kNumDirections + 9] + f[cell * kNumDirections + 10] + f[cell * kNumDirections + 13] + f[cell * kNumDirections + 14])
 		) / (1.0f - uy);
 
-	f[cell * NUM_FUNCTION + 2] = f[cell * NUM_FUNCTION + 5] + (2.0f / 3.0f) * rho * uy;
-	f[cell * NUM_FUNCTION + 7] = f[cell * NUM_FUNCTION + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
-	f[cell * NUM_FUNCTION + 8] = f[cell * NUM_FUNCTION + 13] + (1.0f / 12.0f) * rho * (ux + uy - uz);
-	f[cell * NUM_FUNCTION + 11] = f[cell * NUM_FUNCTION + 10] + (1.0f / 12.0f) * rho * (-ux + uy + uz);
-	f[cell * NUM_FUNCTION + 12] = f[cell * NUM_FUNCTION + 9] + (1.0f / 12.0f) * rho * (-ux + uy - uz);
+	f[cell * kNumDirections + 2] = f[cell * kNumDirections + 5] + (2.0f / 3.0f) * rho * uy;
+	f[cell * kNumDirections + 7] = f[cell * kNumDirections + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
+	f[cell * kNumDirections + 8] = f[cell * kNumDirections + 13] + (1.0f / 12.0f) * rho * (ux + uy - uz);
+	f[cell * kNumDirections + 11] = f[cell * kNumDirections + 10] + (1.0f / 12.0f) * rho * (-ux + uy + uz);
+	f[cell * kNumDirections + 12] = f[cell * kNumDirections + 9] + (1.0f / 12.0f) * rho * (-ux + uy - uz);
 }
 
 __device__ __forceinline__
@@ -74,15 +75,15 @@ void ZouheInletZ(float* f, float ux, float uy, float uz, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float rho = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 1] + f[cell * NUM_FUNCTION + 2] + f[cell * NUM_FUNCTION + 4] + f[cell * NUM_FUNCTION + 5]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 6] + f[cell * NUM_FUNCTION + 8] + f[cell * NUM_FUNCTION + 10] + f[cell * NUM_FUNCTION + 12] + f[cell * NUM_FUNCTION + 14])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 1] + f[cell * kNumDirections + 2] + f[cell * kNumDirections + 4] + f[cell * kNumDirections + 5]
+		+ 2.0f * (f[cell * kNumDirections + 6] + f[cell * kNumDirections + 8] + f[cell * kNumDirections + 10] + f[cell * kNumDirections + 12] + f[cell * kNumDirections + 14])
 		) / (1.0f - uz);
 
-	f[cell * NUM_FUNCTION + 3] = f[cell * NUM_FUNCTION + 6] + (2.0f / 3.0f) * rho * uz;
-	f[cell * NUM_FUNCTION + 7] = f[cell * NUM_FUNCTION + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
-	f[cell * NUM_FUNCTION + 9] = f[cell * NUM_FUNCTION + 12] + (1.0f / 12.0f) * rho * (ux - uy + uz);
-	f[cell * NUM_FUNCTION + 11] = f[cell * NUM_FUNCTION + 10] + (1.0f / 12.0f) * rho * (-ux + uy + uz);
-	f[cell * NUM_FUNCTION + 13] = f[cell * NUM_FUNCTION + 8] + (1.0f / 12.0f) * rho * (-ux - uy + uz);
+	f[cell * kNumDirections + 3] = f[cell * kNumDirections + 6] + (2.0f / 3.0f) * rho * uz;
+	f[cell * kNumDirections + 7] = f[cell * kNumDirections + 14] + (1.0f / 12.0f) * rho * (ux + uy + uz);
+	f[cell * kNumDirections + 9] = f[cell * kNumDirections + 12] + (1.0f / 12.0f) * rho * (ux - uy + uz);
+	f[cell * kNumDirections + 11] = f[cell * kNumDirections + 10] + (1.0f / 12.0f) * rho * (-ux + uy + uz);
+	f[cell * kNumDirections + 13] = f[cell * kNumDirections + 8] + (1.0f / 12.0f) * rho * (-ux - uy + uz);
 }
 
 __device__ __forceinline__
@@ -118,8 +119,8 @@ void ZouheOutletX(float* f, float rho, float uy, float uz, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float ux = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 2] + f[cell * NUM_FUNCTION + 3] + f[cell * NUM_FUNCTION + 5] + f[cell * NUM_FUNCTION + 6]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 1] + f[cell * NUM_FUNCTION + 7] + f[cell * NUM_FUNCTION + 8] + f[cell * NUM_FUNCTION + 9] + f[cell * NUM_FUNCTION + 10])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 2] + f[cell * kNumDirections + 3] + f[cell * kNumDirections + 5] + f[cell * kNumDirections + 6]
+		+ 2.0f * (f[cell * kNumDirections + 1] + f[cell * kNumDirections + 7] + f[cell * kNumDirections + 8] + f[cell * kNumDirections + 9] + f[cell * kNumDirections + 10])
 		) / rho - 1.0f;
 
 	if (!(ux >= 0.0f && ux <= 0.1f)) {
@@ -159,29 +160,29 @@ void ZouheOutletX(float* f, float rho, float uy, float uz, int Nx, int Ny) {
 	float feq_11 =
 		ZouheEquilibrium(11, rho, ux, uy, uz);
 
-	f[cell * NUM_FUNCTION + 4] =
+	f[cell * kNumDirections + 4] =
 		feq_4
-		+ f[cell * NUM_FUNCTION + 1]
+		+ f[cell * kNumDirections + 1]
 		- feq_1;
 
-	f[cell * NUM_FUNCTION + 11] =
+	f[cell * kNumDirections + 11] =
 		feq_11
-		+ f[cell * NUM_FUNCTION + 10]
+		+ f[cell * kNumDirections + 10]
 		- feq_10;
 
-	f[cell * NUM_FUNCTION + 12] =
+	f[cell * kNumDirections + 12] =
 		feq_12
-		+ f[cell * NUM_FUNCTION + 9]
+		+ f[cell * kNumDirections + 9]
 		- feq_9;
 
-	f[cell * NUM_FUNCTION + 13] =
+	f[cell * kNumDirections + 13] =
 		feq_13
-		+ f[cell * NUM_FUNCTION + 8]
+		+ f[cell * kNumDirections + 8]
 		- feq_8;
 
-	f[cell * NUM_FUNCTION + 14] =
+	f[cell * kNumDirections + 14] =
 		feq_14
-		+ f[cell * NUM_FUNCTION + 7]
+		+ f[cell * kNumDirections + 7]
 		- feq_7;
 }
 
@@ -192,15 +193,15 @@ void ZouheOutletY(float* f, float rho, float ux, float uz, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float uy = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 1] + f[cell * NUM_FUNCTION + 3] + f[cell * NUM_FUNCTION + 4] + f[cell * NUM_FUNCTION + 6]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 2] + f[cell * NUM_FUNCTION + 7] + f[cell * NUM_FUNCTION + 8] + f[cell * NUM_FUNCTION + 11] + f[cell * NUM_FUNCTION + 12])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 1] + f[cell * kNumDirections + 3] + f[cell * kNumDirections + 4] + f[cell * kNumDirections + 6]
+		+ 2.0f * (f[cell * kNumDirections + 2] + f[cell * kNumDirections + 7] + f[cell * kNumDirections + 8] + f[cell * kNumDirections + 11] + f[cell * kNumDirections + 12])
 		) / rho - 1.0f;
 
-	f[cell * NUM_FUNCTION + 5] = f[cell * NUM_FUNCTION + 2] - (2.0f / 3.0f) * rho * uy;
-	f[cell * NUM_FUNCTION + 9] = f[cell * NUM_FUNCTION + 12] - (1.0f / 12.0f) * rho * (-ux + uy - uz);
-	f[cell * NUM_FUNCTION + 10] = f[cell * NUM_FUNCTION + 11] - (1.0f / 12.0f) * rho * (-ux + uy + uz);
-	f[cell * NUM_FUNCTION + 13] = f[cell * NUM_FUNCTION + 8] - (1.0f / 12.0f) * rho * (ux + uy - uz);
-	f[cell * NUM_FUNCTION + 14] = f[cell * NUM_FUNCTION + 7] - (1.0f / 12.0f) * rho * (ux + uy + uz);
+	f[cell * kNumDirections + 5] = f[cell * kNumDirections + 2] - (2.0f / 3.0f) * rho * uy;
+	f[cell * kNumDirections + 9] = f[cell * kNumDirections + 12] - (1.0f / 12.0f) * rho * (-ux + uy - uz);
+	f[cell * kNumDirections + 10] = f[cell * kNumDirections + 11] - (1.0f / 12.0f) * rho * (-ux + uy + uz);
+	f[cell * kNumDirections + 13] = f[cell * kNumDirections + 8] - (1.0f / 12.0f) * rho * (ux + uy - uz);
+	f[cell * kNumDirections + 14] = f[cell * kNumDirections + 7] - (1.0f / 12.0f) * rho * (ux + uy + uz);
 }
 
 __device__ __forceinline__
@@ -210,15 +211,15 @@ void ZouheOutletZ(float* f, float rho, float ux, float uy, int Nx, int Ny) {
 	int i = blockIdx.z * blockDim.z + threadIdx.z;
 	int cell = (i * Ny + j) * Nx + k;
 	float uz = (
-		f[cell * NUM_FUNCTION + 0] + f[cell * NUM_FUNCTION + 1] + f[cell * NUM_FUNCTION + 2] + f[cell * NUM_FUNCTION + 4] + f[cell * NUM_FUNCTION + 5]
-		+ 2.0f * (f[cell * NUM_FUNCTION + 3] + f[cell * NUM_FUNCTION + 7] + f[cell * NUM_FUNCTION + 9] + f[cell * NUM_FUNCTION + 11] + f[cell * NUM_FUNCTION + 13])
+		f[cell * kNumDirections + 0] + f[cell * kNumDirections + 1] + f[cell * kNumDirections + 2] + f[cell * kNumDirections + 4] + f[cell * kNumDirections + 5]
+		+ 2.0f * (f[cell * kNumDirections + 3] + f[cell * kNumDirections + 7] + f[cell * kNumDirections + 9] + f[cell * kNumDirections + 11] + f[cell * kNumDirections + 13])
 		) / rho - 1.0f;
 
-	f[cell * NUM_FUNCTION + 6] = f[cell * NUM_FUNCTION + 3] - (2.0f / 3.0f) * rho * uz;
-	f[cell * NUM_FUNCTION + 8] = f[cell * NUM_FUNCTION + 13] - (1.0f / 12.0f) * rho * (-ux - uy + uz);
-	f[cell * NUM_FUNCTION + 10] = f[cell * NUM_FUNCTION + 11] - (1.0f / 12.0f) * rho * (-ux + uy + uz);
-	f[cell * NUM_FUNCTION + 12] = f[cell * NUM_FUNCTION + 9] - (1.0f / 12.0f) * rho * (ux - uy + uz);
-	f[cell * NUM_FUNCTION + 14] = f[cell * NUM_FUNCTION + 7] - (1.0f / 12.0f) * rho * (ux + uy + uz);
+	f[cell * kNumDirections + 6] = f[cell * kNumDirections + 3] - (2.0f / 3.0f) * rho * uz;
+	f[cell * kNumDirections + 8] = f[cell * kNumDirections + 13] - (1.0f / 12.0f) * rho * (-ux - uy + uz);
+	f[cell * kNumDirections + 10] = f[cell * kNumDirections + 11] - (1.0f / 12.0f) * rho * (-ux + uy + uz);
+	f[cell * kNumDirections + 12] = f[cell * kNumDirections + 9] - (1.0f / 12.0f) * rho * (ux - uy + uz);
+	f[cell * kNumDirections + 14] = f[cell * kNumDirections + 7] - (1.0f / 12.0f) * rho * (ux + uy + uz);
 }
 
 void D3Q15::initialize_ptr() {
@@ -227,8 +228,8 @@ void D3Q15::initialize_ptr() {
 	std::vector<float> h_ux(cells);
 	std::vector<float> h_uy(cells);
 	std::vector<float> h_uz(cells);
-	std::vector<float> h_f_eq(cells * NUM_FUNCTION);
-	std::vector<float> h_f(cells * NUM_FUNCTION);
+	std::vector<float> h_f_eq(cells * kNumDirections);
+	std::vector<float> h_f(cells * kNumDirections);
 	std::vector<unsigned char> h_solid(cells, 0);
 
 	for (size_t i = 0;i < static_cast<size_t>(Nz);i++) {
@@ -242,10 +243,10 @@ void D3Q15::initialize_ptr() {
 				h_ux[cell] = init_ux;
 				h_uy[cell] = init_uy;
 				h_uz[cell] = init_uz;
-				for (int l = 0;l < NUM_FUNCTION;l++) {
+				for (int l = 0;l < kNumDirections;l++) {
 					float vec_mul = e_i[l].x * h_ux[cell] + e_i[l].y * h_uy[cell] + e_i[l].z * h_uz[cell];
-					h_f_eq[(cell) * NUM_FUNCTION + l] = w_i[l] * h_rho[cell] * (1.0f + 3.0f * (vec_mul)+(9.0f / 2.0f) * (vec_mul) * (vec_mul)-(3.0f / 2.0f) * (h_uy[cell] * h_uy[cell] + h_ux[cell] * h_ux[cell] + h_uz[cell] * h_uz[cell]));
-					h_f[(cell) * NUM_FUNCTION + l] = h_f_eq[(cell) * NUM_FUNCTION + l];
+					h_f_eq[(cell) * kNumDirections + l] = w_i[l] * h_rho[cell] * (1.0f + 3.0f * (vec_mul)+(9.0f / 2.0f) * (vec_mul) * (vec_mul)-(3.0f / 2.0f) * (h_uy[cell] * h_uy[cell] + h_ux[cell] * h_ux[cell] + h_uz[cell] * h_uz[cell]));
+					h_f[(cell) * kNumDirections + l] = h_f_eq[(cell) * kNumDirections + l];
 				}
 			}
 		}
@@ -286,22 +287,22 @@ void D3Q15::initialize_ptr() {
 
 	CUDA_CHECK(cudaMemcpy(
 		f, h_f.data(),
-		Nx * Ny * Nz * NUM_FUNCTION * sizeof(float),
+		Nx * Ny * Nz * kNumDirections * sizeof(float),
 		cudaMemcpyHostToDevice));
 
 	CUDA_CHECK(cudaMemcpy(
 		f_eq, h_f.data(),
-		Nx * Ny * Nz * NUM_FUNCTION * sizeof(float),
+		Nx * Ny * Nz * kNumDirections * sizeof(float),
 		cudaMemcpyHostToDevice));
 
 
 	CUDA_CHECK(cudaMemset(
 		f_next, 0,
-		Nx * Ny * Nz * NUM_FUNCTION * sizeof(float)));
+		Nx * Ny * Nz * kNumDirections * sizeof(float)));
 
 	CUDA_CHECK(cudaMemset(
 		f_sh, 0,
-		Nx * Ny * Nz * NUM_FUNCTION * sizeof(float)));
+		Nx * Ny * Nz * kNumDirections * sizeof(float)));
 
 	CUDA_CHECK(cudaMemset(
 		rho_time, 0,
@@ -323,7 +324,7 @@ void D3Q15::initialize_ptr() {
 }
 
 void D3Q15::initialize() {
-	for (int i = 0;i < NUM_FUNCTION;i++) {
+	for (int i = 0;i < kNumDirections;i++) {
 		switch (i) {
 		case 0: {
 			e_i[i].x = 0;
@@ -476,15 +477,15 @@ D3Q15::D3Q15(int Nx, int Ny, int Nz, float r, float init_ux, float init_uy, floa
 	omega_x = nullptr;
 	omega_y = nullptr;
 	omega_z = nullptr;
-	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * NUM_FUNCTION * sizeof(float)));
-	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_next), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * NUM_FUNCTION * sizeof(float)));
+	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * kNumDirections * sizeof(float)));
+	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_next), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * kNumDirections * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->rho), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->ux), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->uy), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->uz), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->solid), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(bool)));
-	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_eq), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * NUM_FUNCTION * sizeof(float)));
-	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_sh), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * NUM_FUNCTION * sizeof(float)));
+	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_eq), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * kNumDirections * sizeof(float)));
+	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&this->f_sh), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * kNumDirections * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&rho_time), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&ux_time), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&uy_time), static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
@@ -549,25 +550,25 @@ __global__ void collision(bool* solid, float* rho_time, float* ux_time, float* u
 	float sum_x = 0.0f;
 	float sum_y = 0.0f;
 	float sum_z = 0.0f;
-	for (int l = 0;l < NUM_FUNCTION;l++) {
-		rho_time[cell] += f[cell * NUM_FUNCTION + l];
-		sum_x += f[cell * NUM_FUNCTION + l] * c_e_i[l].x;
-		sum_y += f[cell * NUM_FUNCTION + l] * c_e_i[l].y;
-		sum_z += f[cell * NUM_FUNCTION + l] * c_e_i[l].z;
+	for (int l = 0;l < kNumDirections;l++) {
+		rho_time[cell] += f[cell * kNumDirections + l];
+		sum_x += f[cell * kNumDirections + l] * c_e_i[l].x;
+		sum_y += f[cell * kNumDirections + l] * c_e_i[l].y;
+		sum_z += f[cell * kNumDirections + l] * c_e_i[l].z;
 	}
 	ux_time[cell] = (sum_x + 0.5f * fx_field[cell]) / rho_time[cell];
 	uy_time[cell] = (sum_y + 0.5f * fy_field[cell]) / rho_time[cell];
 	uz_time[cell] = (sum_z + 0.5f * fz_field[cell]) / rho_time[cell];
-	for (int l = 0;l < NUM_FUNCTION;l++) {
+	for (int l = 0;l < kNumDirections;l++) {
 		float vec_mul = c_e_i[l].x * ux_time[cell] + c_e_i[l].y * uy_time[cell] + c_e_i[l].z * uz_time[cell];
-		f_eq[cell * NUM_FUNCTION + l] = c_w_i[l] * rho_time[cell] * (1 + 3 * (vec_mul)+(9.0f / 2.0f) * (vec_mul) * (vec_mul)-(3.0f / 2.0f) * (uy_time[cell] * uy_time[cell] + ux_time[cell] * ux_time[cell] + uz_time[cell] * uz_time[cell]));
+		f_eq[cell * kNumDirections + l] = c_w_i[l] * rho_time[cell] * (1 + 3 * (vec_mul)+(9.0f / 2.0f) * (vec_mul) * (vec_mul)-(3.0f / 2.0f) * (uy_time[cell] * uy_time[cell] + ux_time[cell] * ux_time[cell] + uz_time[cell] * uz_time[cell]));
 		// external force with GUO
 		if (fx_field[cell] || fy_field[cell] || fz_field[cell]) {
 			float force_term = guo_force(l, ux_time[cell], uy_time[cell], uz_time[cell], fx_field[cell], fy_field[cell], fz_field[cell], r);
-			f_sh[cell * NUM_FUNCTION + l] = f[cell * NUM_FUNCTION + l] - (1.0f / r) * (f[cell * NUM_FUNCTION + l] - f_eq[cell * NUM_FUNCTION + l]) + force_term;
+			f_sh[cell * kNumDirections + l] = f[cell * kNumDirections + l] - (1.0f / r) * (f[cell * kNumDirections + l] - f_eq[cell * kNumDirections + l]) + force_term;
 		}
 		else {
-			f_sh[cell * NUM_FUNCTION + l] = f[cell * NUM_FUNCTION + l] - (1.0f / r) * (f[cell * NUM_FUNCTION + l] - f_eq[cell * NUM_FUNCTION + l]);
+			f_sh[cell * kNumDirections + l] = f[cell * kNumDirections + l] - (1.0f / r) * (f[cell * kNumDirections + l] - f_eq[cell * kNumDirections + l]);
 		}
 	}
 }
@@ -610,17 +611,17 @@ __global__ void stream(int Nx, int Ny, int Nz, bool* solid, float* f_next, float
 	if (solid[cell]) {
 		return;
 	}
-	for (int l = 0;l < NUM_FUNCTION;l++) {
+	for (int l = 0;l < kNumDirections;l++) {
 		int nk = k + c_e_i[l].x;
 		int nj = j + c_e_i[l].y;
 		int ni = i + c_e_i[l].z;
 		if (nk >= 0 && nk < Nx && nj >= 0 && nj < Ny && ni >= 0 && ni < Nz) {
 			int next_cell = (ni * Ny + nj) * Nx + nk;
 			if (solid[next_cell]) {
-				f_next[cell * NUM_FUNCTION + oppsite[l]] = f_sh[cell * NUM_FUNCTION + l];
+				f_next[cell * kNumDirections + oppsite[l]] = f_sh[cell * kNumDirections + l];
 			}
 			else {
-				f_next[next_cell * NUM_FUNCTION + l] = f_sh[cell * NUM_FUNCTION + l];
+				f_next[next_cell * kNumDirections + l] = f_sh[cell * kNumDirections + l];
 			}
 		}
 	}
@@ -643,9 +644,9 @@ __global__ void update(int Nx, int Ny, int Nz, float* f, float* rho_time, float*
 	float sum_y = 0.0f;
 	float sum_z = 0.0f;
 	float rho_new = 0.0f;
-	for (int l = 0;l < NUM_FUNCTION;l++) {
-		float fi = f_next[cell * NUM_FUNCTION + l];
-		f[cell * NUM_FUNCTION + l] = fi;
+	for (int l = 0;l < kNumDirections;l++) {
+		float fi = f_next[cell * kNumDirections + l];
+		f[cell * kNumDirections + l] = fi;
 		rho_new += fi;
 		sum_x += fi * c_e_i[l].x;
 		sum_y += fi * c_e_i[l].y;
@@ -676,7 +677,7 @@ void D3Q15::step() {
 	CUDA_CHECK(cudaMemset(rho_time, 0, static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * sizeof(float)));
 	collision << <gridDim, blockDim >> > (solid, rho_time, ux_time, uy_time, uz_time, f_eq, f_sh, f, Nx, Ny, Nz, d_fx_field, d_fy_field, d_fz_field, r);
 	CUDA_CHECK(cudaGetLastError());
-	CUDA_CHECK(cudaMemset(f_next, 0, static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * NUM_FUNCTION * sizeof(float)));
+	CUDA_CHECK(cudaMemset(f_next, 0, static_cast<size_t>(Nx) * static_cast<size_t>(Ny) * static_cast<size_t>(Nz) * kNumDirections * sizeof(float)));
 	stream << <gridDim, blockDim >> > (Nx, Ny, Nz, solid, f_next, f_sh, ux_in, uy_in, uz_in);
 	CUDA_CHECK(cudaGetLastError());
 	ZouheBoundaryUpdate<<<gridDim, blockDim >>> (Nx, Ny, Nz, f_next, solid, ux_in, uy_in, uz_in, uy_time, uz_time);
@@ -778,4 +779,6 @@ void D3Q15::CalculateVorticity() {
 			}
 		}
 	}
+}
+
 }

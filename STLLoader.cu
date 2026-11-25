@@ -154,7 +154,7 @@ __global__ void Load(int Nx, int Ny, int Nz,Triangle* triangles,int triangleCoun
 
 }
 
-void STLLoader::Draw(D3Q19& Grid) {
+void STLLoader::Draw(lbm::d3q19::D3Q19& Grid) {
 	int Nx = Grid.Nx;
 	int Ny = Grid.Ny;
 	int Nz = Grid.Nz;

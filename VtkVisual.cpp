@@ -30,12 +30,13 @@ struct D3Q19Snapshot {
     std::vector<float> ux;
     std::vector<float> uy;
     std::vector<float> uz;
+    std::vector<float> rho;
     std::vector<float> omegaX;
     std::vector<float> omegaY;
     std::vector<float> omegaZ;
     std::vector<float> vorticity;
     std::vector<unsigned char> solid;
-    std::vector<Benchmark::Probe> probes;
+    std::vector<lbm::benchmark::Benchmark::Probe> probes;
 };
 
 class D3Q19AsyncWriter {
@@ -151,6 +152,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     vtkNew<vtkFloatArray> uxArray;
     vtkNew<vtkFloatArray> uyArray;
     vtkNew<vtkFloatArray> uzArray;
+    vtkNew<vtkFloatArray> rhoArray;
     vtkNew<vtkFloatArray> omegaXArray;
     vtkNew<vtkFloatArray> omegaYArray;
     vtkNew<vtkFloatArray> omegaZArray;
@@ -173,6 +175,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     uxArray->SetName("ux");
     uyArray->SetName("uy");
     uzArray->SetName("uz");
+    rhoArray->SetName("rho");
     omegaXArray->SetName("omega_x");
     omegaYArray->SetName("omega_y");
     omegaZArray->SetName("omega_z");
@@ -183,6 +186,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     uxArray->SetNumberOfComponents(1);
     uyArray->SetNumberOfComponents(1);
     uzArray->SetNumberOfComponents(1);
+    rhoArray->SetNumberOfComponents(1);
     omegaXArray->SetNumberOfComponents(1);
     omegaYArray->SetNumberOfComponents(1);
     omegaZArray->SetNumberOfComponents(1);
@@ -193,6 +197,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     uxArray->SetNumberOfTuples(n);
     uyArray->SetNumberOfTuples(n);
     uzArray->SetNumberOfTuples(n);
+    rhoArray->SetNumberOfTuples(n);
     omegaXArray->SetNumberOfTuples(n);
     omegaYArray->SetNumberOfTuples(n);
     omegaZArray->SetNumberOfTuples(n);
@@ -205,6 +210,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
         uxArray->SetValue(i, snapshot.ux[i]);
         uyArray->SetValue(i, snapshot.uy[i]);
         uzArray->SetValue(i, snapshot.uz[i]);
+        rhoArray->SetValue(i, snapshot.rho[i]);
         omegaXArray->SetValue(i, snapshot.omegaX[i]);
         omegaYArray->SetValue(i, snapshot.omegaY[i]);
         omegaZArray->SetValue(i, snapshot.omegaZ[i]);
@@ -221,6 +227,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     pointData->AddArray(uxArray);
     pointData->AddArray(uyArray);
     pointData->AddArray(uzArray);
+    pointData->AddArray(rhoArray);
     pointData->AddArray(omegaXArray);
     pointData->AddArray(omegaYArray);
     pointData->AddArray(omegaZArray);
@@ -250,7 +257,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
             << "probe,step,x,y,z,sample_step,sample_count,valid"
             << ",vorticity_peak,local_rotation_strength"
             << ",q_value,q_min,q_max,q_mean,q_positive_fraction";
-        for (int i = 0; i < Benchmark::Q_BINS; i++) {
+        for (int i = 0; i < lbm::benchmark::Benchmark::Q_BINS; i++) {
             output << ",q_bin" << i;
         }
         output
@@ -263,14 +270,14 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
             << ",shedding_phase,shedding_strength,flow_periodicity"
             << ",strouhal_number,wake_velocity_deficit"
             << ",wake_velocity_deficit_ratio,incoming_flow_disturbance";
-        for (int i = 0; i < Benchmark::OCTANTS; i++) {
+        for (int i = 0; i < lbm::benchmark::Benchmark::OCTANTS; i++) {
             output << ",vortex_octant" << i;
         }
         output << '\n';
 
         for (std::size_t i = 0; i < snapshot.probes.size(); i++) {
-            const Benchmark::Probe& probe = snapshot.probes[i];
-            const Benchmark::Result& result = probe.result;
+            const lbm::benchmark::Benchmark::Probe& probe = snapshot.probes[i];
+            const lbm::benchmark::Benchmark::Result& result = probe.result;
             output
                 << i << ','
                 << snapshot.step << ','
@@ -287,7 +294,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
                 << result.q_max << ','
                 << result.q_mean << ','
                 << result.q_positive_fraction;
-            for (int bin = 0; bin < Benchmark::Q_BINS; bin++) {
+            for (int bin = 0; bin < lbm::benchmark::Benchmark::Q_BINS; bin++) {
                 output << ',' << result.q_distribution[bin];
             }
             output
@@ -312,7 +319,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
                 << ',' << result.wake_velocity_deficit
                 << ',' << result.wake_velocity_deficit_ratio
                 << ',' << result.incoming_flow_disturbance;
-            for (int octant = 0; octant < Benchmark::OCTANTS; octant++) {
+            for (int octant = 0; octant < lbm::benchmark::Benchmark::OCTANTS; octant++) {
                 output << ',' << result.vortex_octants[octant];
             }
             output << '\n';
@@ -377,7 +384,7 @@ Vtk_D2Q9::Vtk_D2Q9(D2Q9& grid) : grid(grid), impl(new Impl) {
 }
 
 
-Vtk_D3Q15::Vtk_D3Q15(D3Q15& grid) : grid(grid), impl(new Impl) {
+Vtk_D3Q15::Vtk_D3Q15(lbm::d3q15::D3Q15& grid) : grid(grid), impl(new Impl) {
     int n = grid.Nx * grid.Ny * grid.Nz;
 
     impl->image->SetDimensions(grid.Nx, grid.Ny, grid.Nz);
@@ -421,7 +428,7 @@ Vtk_D3Q15::Vtk_D3Q15(D3Q15& grid) : grid(grid), impl(new Impl) {
     impl->omegaArray->SetNumberOfTuples(n);
 }
 
-Vtk_D3Q19::Vtk_D3Q19(D3Q19& grid)
+Vtk_D3Q19::Vtk_D3Q19(lbm::d3q19::D3Q19& grid)
     : grid(grid), benchmark(nullptr), impl(new Impl) {
     int n = grid.Nx * grid.Ny * grid.Nz;
 
@@ -468,17 +475,23 @@ Vtk_D3Q19::Vtk_D3Q19(D3Q19& grid)
     impl->solidArray->SetName("solid");
     impl->solidArray->SetNumberOfComponents(1);
     impl->solidArray->SetNumberOfTuples(n);
-    impl->async_writer = std::make_unique<D3Q19AsyncWriter>();
+    impl->async_writer = std::make_unique<D3Q19AsyncWriter>(4,1);
 }
 
-Vtk_D3Q19::Vtk_D3Q19(Benchmark& grid)
-    : Vtk_D3Q19(static_cast<D3Q19&>(grid)) {
+Vtk_D3Q19::Vtk_D3Q19(lbm::benchmark::Benchmark& grid)
+    : Vtk_D3Q19(static_cast<lbm::d3q19::D3Q19&>(grid)) {
     benchmark = &grid;
 }
 
 Vtk_D2Q9::~Vtk_D2Q9() { delete impl; }
 Vtk_D3Q15::~Vtk_D3Q15() { delete impl; }
 Vtk_D3Q19::~Vtk_D3Q19() { delete impl; }
+
+void Vtk_D3Q19::Wait() {
+    if (impl->async_writer) {
+        impl->async_writer->Wait();
+    }
+}
 
 void Vtk_D2Q9::Draw(int step) {
     const int n = grid.Nx * grid.Ny;
@@ -589,6 +602,7 @@ void Vtk_D3Q19::Draw(int step) {
     snapshot.ux.resize(n);
     snapshot.uy.resize(n);
     snapshot.uz.resize(n);
+    snapshot.rho.resize(n);
     snapshot.solid.resize(n);
     snapshot.omegaX.assign(grid.omega_x, grid.omega_x + n);
     snapshot.omegaY.assign(grid.omega_y, grid.omega_y + n);
@@ -605,6 +619,9 @@ void Vtk_D3Q19::Draw(int step) {
         snapshot.uz.data(), grid.uz_time,
         n * sizeof(float), cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(
+        snapshot.rho.data(), grid.rho_time,
+        n * sizeof(float), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(
         snapshot.solid.data(), grid.solid,
         n * sizeof(bool), cudaMemcpyDeviceToHost));
 
@@ -613,8 +630,4 @@ void Vtk_D3Q19::Draw(int step) {
     }
 
     impl->async_writer->Submit(std::move(snapshot));
-
-    if (step >= MAX_STEPS) {
-        impl->async_writer->Wait();
-    }
 }

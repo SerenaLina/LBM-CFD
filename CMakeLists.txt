@@ -47,7 +47,7 @@ set(CMAKE_CUDA_ARCHITECTURES 89)
 
 
 add_executable("CXX-LBM-CFD" main.cpp "D2Q9.h" "D2Q9.cpp" "VtkVisual.h" "VtkVisual.cpp" "Analyzer.h" "Analyzer.cpp")
-add_executable("cuda-LBM_CFD" main.cu "D3Q19.cu" "D3Q19.cuh" "Benchmark.cu" "Benchmark.cuh" "D3Q15.cu" "D3Q15.cuh" "VtkVisual.cpp" "VtkVisual.h" "STLLoader.cuh" "STLLoader.cu" "Analyzer.h" "Analyzer.cpp")
+add_executable("cuda-LBM_CFD" main.cu "D3Q19.cu" "D3Q19.cuh" "Benchmark.cu" "Benchmark.cuh" "D3Q15.cu" "D3Q15.cuh" "VtkVisual.cpp" "VtkVisual.h" "STLLoader.cuh" "STLLoader.cu" "Analyzer.h" "Analyzer.cpp" "Grid.h" "Grid.cpp")
 
 # Make the CUDA headers visible to Visual Studio IntelliSense as well as nvcc.
 target_include_directories(cuda-LBM_CFD PRIVATE

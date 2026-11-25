@@ -1,8 +1,8 @@
 #pragma once
 class D2Q9;
-class D3Q15;
-class D3Q19;
-class Benchmark;
+namespace lbm::d3q15 { class D3Q15; }
+namespace lbm::d3q19 { class D3Q19; }
+namespace lbm::benchmark { class Benchmark; }
 
 class Vtk_D2Q9 {
 public:
@@ -17,8 +17,8 @@ private:
 
 class Vtk_D3Q15 {
 public:
-    D3Q15& grid;
-    explicit Vtk_D3Q15(D3Q15& grid);
+    lbm::d3q15::D3Q15& grid;
+    explicit Vtk_D3Q15(lbm::d3q15::D3Q15& grid);
     ~Vtk_D3Q15();
     void Draw(int step);
 private:
@@ -28,13 +28,14 @@ private:
 
 class Vtk_D3Q19 {
 public:
-    D3Q19& grid;
-    explicit Vtk_D3Q19(D3Q19& grid);
-    explicit Vtk_D3Q19(Benchmark& grid);
+    lbm::d3q19::D3Q19& grid;
+    explicit Vtk_D3Q19(lbm::d3q19::D3Q19& grid);
+    explicit Vtk_D3Q19(lbm::benchmark::Benchmark& grid);
     ~Vtk_D3Q19();
     void Draw(int step);
+    void Wait();
 private:
-    Benchmark* benchmark;
+    lbm::benchmark::Benchmark* benchmark;
     struct Impl;
     Impl* impl;
 };

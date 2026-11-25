@@ -275,9 +275,12 @@ double MeanFrequency(
 
 }
 
-Analyzer::Analyzer(const std::string& directory)
-	: directory(directory) {
-	ReadAll();
+Analyzer::Analyzer(
+	const std::string& directory,
+	std::function<void()> wait_for_writes
+)
+	: directory(directory),
+	wait_for_writes(std::move(wait_for_writes)) {
 }
 
 void Analyzer::ReadAll() {
@@ -374,6 +377,9 @@ void Analyzer::ReadCsv(const std::string& path) {
 			Value(table, row, "shedding_strength"));
 		probe.strouhal_number.push_back(
 			Value(table, row, "strouhal_number"));
+		probe.drag_x.push_back(Value(table, row, "drag_x"));
+		probe.drag_y.push_back(Value(table, row, "drag_y"));
+		probe.drag_z.push_back(Value(table, row, "drag_z"));
 	}
 }
 
@@ -418,6 +424,15 @@ void Analyzer::ReadVti(const std::string& path) {
 }
 
 void Analyzer::analyze() {
+	if (wait_for_writes) {
+		wait_for_writes();
+	}
+
+	fields.clear();
+	probes.clear();
+	probe_sets.clear();
+	ReadAll();
+
 	if (fields.empty() || probe_sets.empty()) {
 		return;
 	}
@@ -451,6 +466,31 @@ void Analyzer::analyze() {
 		? std::max(1, solid_max_x + 1)
 		: 1;
 	const int wake_x = std::max(1, std::min(nx - 2, wake_begin));
+	const int body_length = std::max(1, solid_max_x - solid_min_x + 1);
+	const int q_x_begin = std::max(1, wake_begin + 1);
+	const int q_x_end = std::min(nx - 1, solid_max_x + 2 * body_length);
+
+	// Projected frontal area (y-z footprint of interior solid cells).
+	double projected_area = 0.0;
+	if (!first.solid.empty()) {
+		std::vector<unsigned char> projected(
+			static_cast<std::size_t>(ny) * nz, 0);
+		for (int z = 1; z < nz - 1; z++) {
+			for (int y = 1; y < ny - 1; y++) {
+				for (int x = 1; x < nx - 1; x++) {
+					std::size_t index = Cell(first, x, y, z);
+					if (first.solid[index]) {
+						projected[static_cast<std::size_t>(z) * ny + y] = 1;
+					}
+				}
+			}
+		}
+		for (unsigned char value : projected) {
+			projected_area += value != 0 ? 1.0 : 0.0;
+		}
+	}
+	const double drag_reference_area = std::max(1.0, projected_area);
+
 	double reference_area = 1.0;
 	if (solid_min_x < nx) {
 		double area = 0.0;
@@ -470,6 +510,7 @@ void Analyzer::analyze() {
 	double q_positive_sum = 0.0;
 	double q_count_sum = 0.0;
 	double enstrophy_sum = 0.0;
+	double enstrophy_cells = 0.0;
 
 	for (const FieldFrame& frame : fields) {
 		double inlet_sum = 0.0;
@@ -521,7 +562,7 @@ void Analyzer::analyze() {
 			}
 		}
 
-		std::pair<double, double> q = QFraction(frame, wake_begin, nx - 1);
+		std::pair<double, double> q = QFraction(frame, q_x_begin, q_x_end);
 		ew_sum += frame_volume > 0.0
 			? frame_ew / frame_volume
 			: 0.0;
@@ -529,6 +570,7 @@ void Analyzer::analyze() {
 		q_positive_sum += q.first;
 		q_count_sum += q.second;
 		enstrophy_sum += frame_enstrophy;
+		enstrophy_cells += frame_volume;
 	}
 
 	const double frame_count = static_cast<double>(fields.size());
@@ -536,7 +578,9 @@ void Analyzer::analyze() {
 	const double momentum_bar = momentum_sum / frame_count;
 	const double q_positive_fraction =
 		q_count_sum > 0.0 ? q_positive_sum / q_count_sum : 0.0;
-	const double omega_bar = enstrophy_sum / frame_count;
+	const double omega_bar = enstrophy_cells > 0.0
+		? enstrophy_sum / enstrophy_cells
+		: 0.0;
 
 	double inlet_sum = 0.0;
 	double inlet_count = 0.0;
@@ -555,13 +599,30 @@ void Analyzer::analyze() {
 		? momentum_bar / (0.5 * u_inf * u_inf * reference_area)
 		: 0.0;
 
+	double drag_sum = 0.0;
+	std::size_t drag_count = 0;
+	for (const std::unique_ptr<Probe>& probe : probes) {
+		for (double value : probe->drag_x) {
+			drag_sum += value;
+			drag_count++;
+		}
+	}
+	const double drag_mean = drag_count > 0
+		? drag_sum / static_cast<double>(drag_count)
+		: 0.0;
+	const double drag_coefficient_exchange = u_inf > 1.0e-20
+		? drag_mean / (0.5 * u_inf * u_inf * drag_reference_area)
+		: 0.0;
+
 	for (std::size_t set_index = 0; set_index < probe_sets.size(); set_index++) {
 		const double frequency = MeanFrequency(probe_sets[set_index], false);
 		const double strouhal = MeanFrequency(probe_sets[set_index], true);
 		std::cout << std::scientific << std::setprecision(6);
 		std::cout << "  1) Ew_bar=" << ew_bar
 			<< " wake_momentum=" << momentum_bar
-			<< " Cd_approx=" << drag_coefficient << '\n';
+			<< " Cd_approx=" << drag_coefficient
+			<< " Cd_drag=" << drag_coefficient_exchange
+			<< " drag_x=" << drag_mean << '\n';
 		std::cout << "  2) Q_positive_fraction=" << q_positive_fraction << '\n';
 		std::cout << "  3) Omega_bar=" << omega_bar << '\n';
 		std::cout << "  4) shedding_frequency=" << frequency

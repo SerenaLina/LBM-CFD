@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,6 +25,9 @@ public:
         std::vector<double> shedding_amplitude;
         std::vector<double> shedding_strength;
         std::vector<double> strouhal_number;
+        std::vector<double> drag_x;
+        std::vector<double> drag_y;
+        std::vector<double> drag_z;
     };
 
     struct ProbeSet {
@@ -45,11 +49,15 @@ public:
         std::vector<unsigned char> solid;
     };
 
-    explicit Analyzer(const std::string& directory);
+    explicit Analyzer(
+        const std::string& directory,
+        std::function<void()> wait_for_writes = {}
+    );
 
     void analyze();
 
     std::string directory;
+    std::function<void()> wait_for_writes;
     std::vector<FieldFrame> fields;
     std::vector<std::unique_ptr<Probe>> probes;
     std::vector<ProbeSet> probe_sets;

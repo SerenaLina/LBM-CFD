@@ -28,7 +28,7 @@ int main() {
 	float uy_in = 0.0f;
 	float uz_in = 0.0f;
 	float init_rho = 1.0f;
-	D3Q19 grid(Nx, Ny,Nz, r, init_ux, init_uy,init_uz,init_rho, Fx.data(), Fy.data(),Fz.data(), glb_f, ux_in, uy_in,uz_in);
+	lbm::d3q19::D3Q19 grid(Nx, Ny,Nz, r, init_ux, init_uy,init_uz,init_rho, Fx.data(), Fy.data(),Fz.data(), glb_f, ux_in, uy_in,uz_in);
 
 	for (int z = 0; z < Nz; z++) {
 		for (int y = 0; y < Ny; y++) {
@@ -77,7 +77,8 @@ int main() {
 		cells * sizeof(unsigned char),
 		cudaMemcpyHostToDevice));
 	Vtk_D3Q19 v(grid);
-	for (int step = 1; step <= MAX_STEPS; step++) {
+	const int max_steps = 300;
+	for (int step = 1; step <= max_steps; step++) {
 		grid.step();
 		if (step % 50 == 0) {
 			v.Draw(step);

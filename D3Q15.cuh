@@ -6,9 +6,7 @@
 #include <vector>
 #include <cstddef>
 
-#define NUM_FUNCTION 15
-#define MAX_STEPS 30000
-
+#ifndef CUDA_CHECK
 #define CUDA_CHECK(call) do {                                      \
     cudaError_t err = (call);                                      \
     if (err != cudaSuccess) {                                      \
@@ -17,6 +15,11 @@
         std::exit(EXIT_FAILURE);                                   \
     }                                                              \
 } while (0)
+#endif
+
+namespace lbm::d3q15 {
+
+inline constexpr int kNumDirections = 15;
 
 class D3Q15 {
 public:
@@ -61,8 +64,8 @@ public:
     float* omega_x;
     float* omega_y;
     float* omega_z;
-    e e_i[NUM_FUNCTION]{};
-    float w_i[NUM_FUNCTION]{};
+    e e_i[kNumDirections]{};
+    float w_i[kNumDirections]{};
 
     D3Q15(int Nx, int Ny, int Nz, float r, float init_ux, float init_uy,
         float init_uz, float init_rho, float* fx_field, float* fy_field,
@@ -80,3 +83,5 @@ private:
     void initialize();
     void CalculateVorticity();
 };
+
+}

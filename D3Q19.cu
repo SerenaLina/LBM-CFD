@@ -2,16 +2,17 @@
 #include <algorithm>
 #include <cmath>
 
+namespace lbm::d3q19 {
 
-__constant__ D3Q19::e c_e_i_19[D3Q19_NUM_FUNCTION];
-__constant__ float c_w_i_19[D3Q19_NUM_FUNCTION];
-__constant__ int c_opposite_19[D3Q19_NUM_FUNCTION] = {
+__constant__ D3Q19::e c_e_i_19[kNumDirections];
+__constant__ float c_w_i_19[kNumDirections];
+__constant__ int c_opposite_19[kNumDirections] = {
 	0, 2, 1, 4, 3, 6, 5, 10, 9, 8, 7,
 	14, 13, 12, 11, 18, 17, 16, 15
 };
-__constant__ float c_m_19[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION];
-__constant__ float c_m_inverse_19[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION];
-__constant__ float c_s_19[D3Q19_NUM_FUNCTION];
+__constant__ float c_m_19[kNumDirections][kNumDirections];
+__constant__ float c_m_inverse_19[kNumDirections][kNumDirections];
+__constant__ float c_s_19[kNumDirections];
 
 __device__ __forceinline__
 float equilibrium_19(
@@ -68,21 +69,21 @@ void ZouheInletX19(float* f, float ux, float uy, float uz, int Nx, int Ny) {
 	int cell = (i * Ny + j) * Nx + k;
 
 	float rho = (
-		f[cell * D3Q19_NUM_FUNCTION + 0]
-		+ f[cell * D3Q19_NUM_FUNCTION + 3]
-		+ f[cell * D3Q19_NUM_FUNCTION + 4]
-		+ f[cell * D3Q19_NUM_FUNCTION + 5]
-		+ f[cell * D3Q19_NUM_FUNCTION + 6]
-		+ f[cell * D3Q19_NUM_FUNCTION + 15]
-		+ f[cell * D3Q19_NUM_FUNCTION + 16]
-		+ f[cell * D3Q19_NUM_FUNCTION + 17]
-		+ f[cell * D3Q19_NUM_FUNCTION + 18]
+		f[cell * kNumDirections + 0]
+		+ f[cell * kNumDirections + 3]
+		+ f[cell * kNumDirections + 4]
+		+ f[cell * kNumDirections + 5]
+		+ f[cell * kNumDirections + 6]
+		+ f[cell * kNumDirections + 15]
+		+ f[cell * kNumDirections + 16]
+		+ f[cell * kNumDirections + 17]
+		+ f[cell * kNumDirections + 18]
 		+ 2.0f * (
-			f[cell * D3Q19_NUM_FUNCTION + 2]
-			+ f[cell * D3Q19_NUM_FUNCTION + 9]
-			+ f[cell * D3Q19_NUM_FUNCTION + 10]
-			+ f[cell * D3Q19_NUM_FUNCTION + 13]
-			+ f[cell * D3Q19_NUM_FUNCTION + 14]
+			f[cell * kNumDirections + 2]
+			+ f[cell * kNumDirections + 9]
+			+ f[cell * kNumDirections + 10]
+			+ f[cell * kNumDirections + 13]
+			+ f[cell * kNumDirections + 14]
 			)
 		) / (1.0f - ux);
 
@@ -97,75 +98,16 @@ void ZouheInletX19(float* f, float ux, float uy, float uz, int Nx, int Ny) {
 	float feq_12 = equilibrium_19(12, rho, ux, uy, uz);
 	float feq_13 = equilibrium_19(13, rho, ux, uy, uz);
 
-	f[cell * D3Q19_NUM_FUNCTION + 1] =
-		feq_1 + f[cell * D3Q19_NUM_FUNCTION + 2] - feq_2;
-	f[cell * D3Q19_NUM_FUNCTION + 7] =
-		feq_7 + f[cell * D3Q19_NUM_FUNCTION + 10] - feq_10;
-	f[cell * D3Q19_NUM_FUNCTION + 8] =
-		feq_8 + f[cell * D3Q19_NUM_FUNCTION + 9] - feq_9;
-	f[cell * D3Q19_NUM_FUNCTION + 11] =
-		feq_11 + f[cell * D3Q19_NUM_FUNCTION + 14] - feq_14;
-	f[cell * D3Q19_NUM_FUNCTION + 12] =
-		feq_12 + f[cell * D3Q19_NUM_FUNCTION + 13] - feq_13;
-}
-
-__device__ __forceinline__
-void ZouheOutletX19(float* f, float rho, float uy, float uz, int Nx, int Ny) {
-	int k = blockIdx.x * blockDim.x + threadIdx.x;
-	int j = blockIdx.y * blockDim.y + threadIdx.y;
-	int i = blockIdx.z * blockDim.z + threadIdx.z;
-	int cell = (i * Ny + j) * Nx + k;
-
-	float ux = (
-		f[cell * D3Q19_NUM_FUNCTION + 0]
-		+ f[cell * D3Q19_NUM_FUNCTION + 3]
-		+ f[cell * D3Q19_NUM_FUNCTION + 4]
-		+ f[cell * D3Q19_NUM_FUNCTION + 5]
-		+ f[cell * D3Q19_NUM_FUNCTION + 6]
-		+ f[cell * D3Q19_NUM_FUNCTION + 15]
-		+ f[cell * D3Q19_NUM_FUNCTION + 16]
-		+ f[cell * D3Q19_NUM_FUNCTION + 17]
-		+ f[cell * D3Q19_NUM_FUNCTION + 18]
-		+ 2.0f * (
-			f[cell * D3Q19_NUM_FUNCTION + 1]
-			+ f[cell * D3Q19_NUM_FUNCTION + 7]
-			+ f[cell * D3Q19_NUM_FUNCTION + 8]
-			+ f[cell * D3Q19_NUM_FUNCTION + 11]
-			+ f[cell * D3Q19_NUM_FUNCTION + 12]
-			)
-		) / rho - 1.0f;
-
-	if (!(ux >= 0.0f && ux <= 0.1f)) {
-		ux = 0.0f;
-	}
-	if (!(uy >= -0.1f && uy <= 0.1f)) {
-		uy = 0.0f;
-	}
-	if (!(uz >= -0.1f && uz <= 0.1f)) {
-		uz = 0.0f;
-	}
-
-	float feq_1 = equilibrium_19(1, rho, ux, uy, uz);
-	float feq_2 = equilibrium_19(2, rho, ux, uy, uz);
-	float feq_7 = equilibrium_19(7, rho, ux, uy, uz);
-	float feq_10 = equilibrium_19(10, rho, ux, uy, uz);
-	float feq_8 = equilibrium_19(8, rho, ux, uy, uz);
-	float feq_9 = equilibrium_19(9, rho, ux, uy, uz);
-	float feq_11 = equilibrium_19(11, rho, ux, uy, uz);
-	float feq_14 = equilibrium_19(14, rho, ux, uy, uz);
-	float feq_12 = equilibrium_19(12, rho, ux, uy, uz);
-	float feq_13 = equilibrium_19(13, rho, ux, uy, uz);
-
-	f[cell * D3Q19_NUM_FUNCTION + 2] =
-		feq_2 + f[cell * D3Q19_NUM_FUNCTION + 1] - feq_1;
-	f[cell * D3Q19_NUM_FUNCTION + 10] =
-		feq_10 + f[cell * D3Q19_NUM_FUNCTION + 7] - feq_7;
-	f[cell * D3Q19_NUM_FUNCTION + 9] =
-		feq_9 + f[cell * D3Q19_NUM_FUNCTION + 8] - feq_8;
-	f[cell * D3Q19_NUM_FUNCTION + 14] =
-		feq_14 + f[cell * D3Q19_NUM_FUNCTION + 11] - feq_11;
-	f[cell * D3Q19_NUM_FUNCTION + 13] =
-		feq_13 + f[cell * D3Q19_NUM_FUNCTION + 12] - feq_12;
+	f[cell * kNumDirections + 1] =
+		feq_1 + f[cell * kNumDirections + 2] - feq_2;
+	f[cell * kNumDirections + 7] =
+		feq_7 + f[cell * kNumDirections + 10] - feq_10;
+	f[cell * kNumDirections + 8] =
+		feq_8 + f[cell * kNumDirections + 9] - feq_9;
+	f[cell * kNumDirections + 11] =
+		feq_11 + f[cell * kNumDirections + 14] - feq_14;
+	f[cell * kNumDirections + 12] =
+		feq_12 + f[cell * kNumDirections + 13] - feq_13;
 }
 
 __device__ __forceinline__
@@ -183,26 +125,26 @@ void mrt_collision_19(
 	float Fz,
 	float tau
 ) {
-	float fi[D3Q19_NUM_FUNCTION];
-	float feq[D3Q19_NUM_FUNCTION];
-	float force[D3Q19_NUM_FUNCTION];
-	float m[D3Q19_NUM_FUNCTION];
-	float m_eq[D3Q19_NUM_FUNCTION];
-	float m_force[D3Q19_NUM_FUNCTION];
-	float m_post[D3Q19_NUM_FUNCTION];
+	float fi[kNumDirections];
+	float feq[kNumDirections];
+	float force[kNumDirections];
+	float m[kNumDirections];
+	float m_eq[kNumDirections];
+	float m_force[kNumDirections];
+	float m_post[kNumDirections];
 
-	for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
-		fi[l] = f[cell * D3Q19_NUM_FUNCTION + l];
+	for (int l = 0; l < kNumDirections; l++) {
+		fi[l] = f[cell * kNumDirections + l];
 		feq[l] = equilibrium_19(l, rho, ux, uy, uz);
-		f_eq[cell * D3Q19_NUM_FUNCTION + l] = feq[l];
+		f_eq[cell * kNumDirections + l] = feq[l];
 		force[l] = guo_force_19(l, ux, uy, uz, Fx, Fy, Fz, tau);
 	}
 
-	for (int a = 0; a < D3Q19_NUM_FUNCTION; a++) {
+	for (int a = 0; a < kNumDirections; a++) {
 		m[a] = 0.0f;
 		m_eq[a] = 0.0f;
 		m_force[a] = 0.0f;
-		for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
+		for (int l = 0; l < kNumDirections; l++) {
 			m[a] += c_m_19[a][l] * fi[l];
 			m_eq[a] += c_m_19[a][l] * feq[l];
 			m_force[a] += c_m_19[a][l] * force[l];
@@ -213,12 +155,12 @@ void mrt_collision_19(
 			+ m_force[a];
 	}
 
-	for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
+	for (int l = 0; l < kNumDirections; l++) {
 		float value = 0.0f;
-		for (int a = 0; a < D3Q19_NUM_FUNCTION; a++) {
+		for (int a = 0; a < kNumDirections; a++) {
 			value += c_m_inverse_19[l][a] * m_post[a];
 		}
-		f_sh[cell * D3Q19_NUM_FUNCTION + l] = value;
+		f_sh[cell * kNumDirections + l] = value;
 	}
 }
 
@@ -249,11 +191,11 @@ __global__ void collision_19(
 	float sum_x = 0.0f;
 	float sum_y = 0.0f;
 	float sum_z = 0.0f;
-	for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
-		rho_time[cell] += f[cell * D3Q19_NUM_FUNCTION + l];
-		sum_x += f[cell * D3Q19_NUM_FUNCTION + l] * c_e_i_19[l].x;
-		sum_y += f[cell * D3Q19_NUM_FUNCTION + l] * c_e_i_19[l].y;
-		sum_z += f[cell * D3Q19_NUM_FUNCTION + l] * c_e_i_19[l].z;
+	for (int l = 0; l < kNumDirections; l++) {
+		rho_time[cell] += f[cell * kNumDirections + l];
+		sum_x += f[cell * kNumDirections + l] * c_e_i_19[l].x;
+		sum_y += f[cell * kNumDirections + l] * c_e_i_19[l].y;
+		sum_z += f[cell * kNumDirections + l] * c_e_i_19[l].z;
 	}
 
 	ux_time[cell] = (sum_x + 0.5f * fx_field[cell]) / rho_time[cell];
@@ -284,9 +226,7 @@ __global__ void ZouheBoundaryUpdate_19(
 	bool* solid,
 	float ux_in,
 	float uy_in,
-	float uz_in,
-	float* uy_time,
-	float* uz_time
+	float uz_in
 ) {
 	int x = blockIdx.x * blockDim.x + threadIdx.x;
 	int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -306,15 +246,21 @@ __global__ void ZouheBoundaryUpdate_19(
 		ZouheInletX19(f_next, ux_in, uy_in, uz_in, Nx, Ny);
 	}
 	if (x == Nx - 1) {
-		int inner_cell = (z * Ny + y) * Nx + (x - 1);
-		ZouheOutletX19(
-			f_next,
-			1.0f,
-			uy_time[inner_cell],
-			uz_time[inner_cell],
-			Nx,
-			Ny
-		);
+		// Zero-gradient outlet: copy the missing incoming populations
+		// (e_x = -1: 2, 9, 10, 13, 14) from the last interior cell.
+		int inner_cell = cell - 1;
+		if (!solid[inner_cell]) {
+			f_next[cell * kNumDirections + 2] =
+				f_next[inner_cell * kNumDirections + 2];
+			f_next[cell * kNumDirections + 9] =
+				f_next[inner_cell * kNumDirections + 9];
+			f_next[cell * kNumDirections + 10] =
+				f_next[inner_cell * kNumDirections + 10];
+			f_next[cell * kNumDirections + 13] =
+				f_next[inner_cell * kNumDirections + 13];
+			f_next[cell * kNumDirections + 14] =
+				f_next[inner_cell * kNumDirections + 14];
+		}
 	}
 }
 
@@ -327,7 +273,10 @@ __global__ void stream_19(
 	float* f_sh,
 	float ux_in,
 	float uy_in,
-	float uz_in
+	float uz_in,
+	float* d_drag,
+	float* d_lift_y,
+	float* d_lift_z
 ) {
 	int k = blockIdx.x * blockDim.x + threadIdx.x;
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -337,19 +286,34 @@ __global__ void stream_19(
 	int cell = (i * Ny + j) * Nx + k;
 	if (solid[cell]) return;
 
-	for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
+	for (int l = 0; l < kNumDirections; l++) {
 		int nk = k + c_e_i_19[l].x;
 		int nj = j + c_e_i_19[l].y;
 		int ni = i + c_e_i_19[l].z;
 		if (nk >= 0 && nk < Nx && nj >= 0 && nj < Ny && ni >= 0 && ni < Nz) {
 			int next_cell = (ni * Ny + nj) * Nx + nk;
 			if (solid[next_cell]) {
-				f_next[cell * D3Q19_NUM_FUNCTION + c_opposite_19[l]] =
-					f_sh[cell * D3Q19_NUM_FUNCTION + l];
+				const float bounced = f_sh[cell * kNumDirections + l];
+				f_next[cell * kNumDirections + c_opposite_19[l]] =
+					bounced;
+
+				// Momentum exchange on body links only (exclude walls).
+				const bool wall =
+					nk == 0 || nk == Nx - 1
+					|| nj == 0 || nj == Ny - 1
+					|| ni == 0 || ni == Nz - 1;
+				if (!wall) {
+					const float ex = static_cast<float>(c_e_i_19[l].x);
+					const float ey = static_cast<float>(c_e_i_19[l].y);
+					const float ez = static_cast<float>(c_e_i_19[l].z);
+					atomicAdd(d_drag, 2.0f * ex * bounced);
+					atomicAdd(d_lift_y, 2.0f * ey * bounced);
+					atomicAdd(d_lift_z, 2.0f * ez * bounced);
+				}
 			}
 			else {
-				f_next[next_cell * D3Q19_NUM_FUNCTION + l] =
-					f_sh[cell * D3Q19_NUM_FUNCTION + l];
+				f_next[next_cell * kNumDirections + l] =
+					f_sh[cell * kNumDirections + l];
 			}
 		}
 	}
@@ -388,9 +352,9 @@ __global__ void update_19(
 	float sum_y = 0.0f;
 	float sum_z = 0.0f;
 	float rho_new = 0.0f;
-	for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
-		float fi = f_next[cell * D3Q19_NUM_FUNCTION + l];
-		f[cell * D3Q19_NUM_FUNCTION + l] = fi;
+	for (int l = 0; l < kNumDirections; l++) {
+		float fi = f_next[cell * kNumDirections + l];
+		f[cell * kNumDirections + l] = fi;
 		rho_new += fi;
 		sum_x += fi * c_e_i_19[l].x;
 		sum_y += fi * c_e_i_19[l].y;
@@ -446,22 +410,22 @@ double mrt_basis_value(
 }
 
 bool invert_mrt_matrix(
-	const double input[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION],
-	double inverse[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION]
+	const double input[kNumDirections][kNumDirections],
+	double inverse[kNumDirections][kNumDirections]
 ) {
-	double augmented[D3Q19_NUM_FUNCTION][2 * D3Q19_NUM_FUNCTION]{};
+	double augmented[kNumDirections][2 * kNumDirections]{};
 
-	for (int row = 0; row < D3Q19_NUM_FUNCTION; row++) {
-		for (int column = 0; column < D3Q19_NUM_FUNCTION; column++) {
+	for (int row = 0; row < kNumDirections; row++) {
+		for (int column = 0; column < kNumDirections; column++) {
 			augmented[row][column] = input[row][column];
-			augmented[row][column + D3Q19_NUM_FUNCTION] =
+			augmented[row][column + kNumDirections] =
 				(row == column) ? 1.0 : 0.0;
 		}
 	}
 
-	for (int column = 0; column < D3Q19_NUM_FUNCTION; column++) {
+	for (int column = 0; column < kNumDirections; column++) {
 		int pivot = column;
-		for (int row = column + 1; row < D3Q19_NUM_FUNCTION; row++) {
+		for (int row = column + 1; row < kNumDirections; row++) {
 			if (std::abs(augmented[row][column])
 				> std::abs(augmented[pivot][column])) {
 				pivot = row;
@@ -472,46 +436,46 @@ bool invert_mrt_matrix(
 		}
 
 		if (pivot != column) {
-			for (int j = 0; j < 2 * D3Q19_NUM_FUNCTION; j++) {
+			for (int j = 0; j < 2 * kNumDirections; j++) {
 				std::swap(augmented[pivot][j], augmented[column][j]);
 			}
 		}
 
 		double diagonal = augmented[column][column];
-		for (int j = 0; j < 2 * D3Q19_NUM_FUNCTION; j++) {
+		for (int j = 0; j < 2 * kNumDirections; j++) {
 			augmented[column][j] /= diagonal;
 		}
 
-		for (int row = 0; row < D3Q19_NUM_FUNCTION; row++) {
+		for (int row = 0; row < kNumDirections; row++) {
 			if (row == column) continue;
 			double factor = augmented[row][column];
-			for (int j = 0; j < 2 * D3Q19_NUM_FUNCTION; j++) {
+			for (int j = 0; j < 2 * kNumDirections; j++) {
 				augmented[row][j] -= factor * augmented[column][j];
 			}
 		}
 	}
 
-	for (int row = 0; row < D3Q19_NUM_FUNCTION; row++) {
-		for (int column = 0; column < D3Q19_NUM_FUNCTION; column++) {
+	for (int row = 0; row < kNumDirections; row++) {
+		for (int column = 0; column < kNumDirections; column++) {
 			inverse[row][column] =
-				augmented[row][column + D3Q19_NUM_FUNCTION];
+				augmented[row][column + kNumDirections];
 		}
 	}
 	return true;
 }
 
 void initialize_mrt(
-	const D3Q19::e e_i[D3Q19_NUM_FUNCTION],
+	const D3Q19::e e_i[kNumDirections],
 	float tau
 ) {
-	double h_m[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION]{};
-	double h_m_inverse[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION]{};
-	float h_m_float[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION]{};
-	float h_m_inverse_float[D3Q19_NUM_FUNCTION][D3Q19_NUM_FUNCTION]{};
-	float h_s[D3Q19_NUM_FUNCTION]{};
+	double h_m[kNumDirections][kNumDirections]{};
+	double h_m_inverse[kNumDirections][kNumDirections]{};
+	float h_m_float[kNumDirections][kNumDirections]{};
+	float h_m_inverse_float[kNumDirections][kNumDirections]{};
+	float h_s[kNumDirections]{};
 
-	for (int row = 0; row < D3Q19_NUM_FUNCTION; row++) {
-		for (int column = 0; column < D3Q19_NUM_FUNCTION; column++) {
+	for (int row = 0; row < kNumDirections; row++) {
+		for (int column = 0; column < kNumDirections; column++) {
 			h_m[row][column] = mrt_basis_value(row, e_i[column]);
 		}
 	}
@@ -520,8 +484,8 @@ void initialize_mrt(
 		std::exit(EXIT_FAILURE);
 	}
 
-	for (int row = 0; row < D3Q19_NUM_FUNCTION; row++) {
-		for (int column = 0; column < D3Q19_NUM_FUNCTION; column++) {
+	for (int row = 0; row < kNumDirections; row++) {
+		for (int column = 0; column < kNumDirections; column++) {
 			h_m_float[row][column] = static_cast<float>(h_m[row][column]);
 			h_m_inverse_float[row][column] =
 				static_cast<float>(h_m_inverse[row][column]);
@@ -574,7 +538,7 @@ void D3Q19::initialize_ptr() {
 	std::vector<float> h_ux(cells);
 	std::vector<float> h_uy(cells);
 	std::vector<float> h_uz(cells);
-	std::vector<float> h_f(cells * D3Q19_NUM_FUNCTION);
+	std::vector<float> h_f(cells * kNumDirections);
 	std::vector<unsigned char> h_solid(cells, 0);
 
 	for (size_t i = 0; i < static_cast<size_t>(Nz); i++) {
@@ -585,7 +549,7 @@ void D3Q19::initialize_ptr() {
 				h_ux[cell] = init_ux;
 				h_uy[cell] = init_uy;
 				h_uz[cell] = init_uz;
-				for (int l = 0; l < D3Q19_NUM_FUNCTION; l++) {
+				for (int l = 0; l < kNumDirections; l++) {
 					float eu =
 						e_i[l].x * h_ux[cell]
 						+ e_i[l].y * h_uy[cell]
@@ -594,7 +558,7 @@ void D3Q19::initialize_ptr() {
 						h_ux[cell] * h_ux[cell]
 						+ h_uy[cell] * h_uy[cell]
 						+ h_uz[cell] * h_uz[cell];
-					h_f[cell * D3Q19_NUM_FUNCTION + l] =
+					h_f[cell * kNumDirections + l] =
 						w_i[l] * h_rho[cell] * (
 							1.0f
 							+ 3.0f * eu
@@ -641,19 +605,19 @@ void D3Q19::initialize_ptr() {
 		cudaMemcpyHostToDevice));
 	D3Q19_CUDA_CHECK(cudaMemcpy(
 		f, h_f.data(),
-		cells * D3Q19_NUM_FUNCTION * sizeof(float),
+		cells * kNumDirections * sizeof(float),
 		cudaMemcpyHostToDevice));
 	D3Q19_CUDA_CHECK(cudaMemcpy(
 		f_eq, h_f.data(),
-		cells * D3Q19_NUM_FUNCTION * sizeof(float),
+		cells * kNumDirections * sizeof(float),
 		cudaMemcpyHostToDevice));
 
 	D3Q19_CUDA_CHECK(cudaMemset(
 		f_next, 0,
-		cells * D3Q19_NUM_FUNCTION * sizeof(float)));
+		cells * kNumDirections * sizeof(float)));
 	D3Q19_CUDA_CHECK(cudaMemset(
 		f_sh, 0,
-		cells * D3Q19_NUM_FUNCTION * sizeof(float)));
+		cells * kNumDirections * sizeof(float)));
 	D3Q19_CUDA_CHECK(cudaMemset(
 		rho_time, 0,
 		cells * sizeof(float)));
@@ -693,7 +657,7 @@ void D3Q19::initialize() {
 	for (int i = 1; i <= 6; i++) {
 		w_i[i] = 1.0f / 18.0f;
 	}
-	for (int i = 7; i < D3Q19_NUM_FUNCTION; i++) {
+	for (int i = 7; i < kNumDirections; i++) {
 		w_i[i] = 1.0f / 36.0f;
 	}
 
@@ -761,12 +725,15 @@ D3Q19::D3Q19(
 	this->omega_x = nullptr;
 	this->omega_y = nullptr;
 	this->omega_z = nullptr;
+	this->d_drag = nullptr;
+	this->d_lift_y = nullptr;
+	this->d_lift_z = nullptr;
 
 	const size_t cells =
 		static_cast<size_t>(Nx)
 		* static_cast<size_t>(Ny)
 		* static_cast<size_t>(Nz);
-	const size_t distributions = cells * D3Q19_NUM_FUNCTION;
+	const size_t distributions = cells * kNumDirections;
 
 	D3Q19_CUDA_CHECK(cudaMalloc(
 		reinterpret_cast<void**>(&this->f),
@@ -816,6 +783,18 @@ D3Q19::D3Q19(
 	D3Q19_CUDA_CHECK(cudaMalloc(
 		reinterpret_cast<void**>(&this->d_fz_field),
 		cells * sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMalloc(
+		reinterpret_cast<void**>(&this->d_drag),
+		sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMalloc(
+		reinterpret_cast<void**>(&this->d_lift_y),
+		sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMalloc(
+		reinterpret_cast<void**>(&this->d_lift_z),
+		sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(this->d_drag, 0, sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(this->d_lift_y, 0, sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(this->d_lift_z, 0, sizeof(float)));
 
 	D3Q19_CUDA_CHECK(cudaMemcpy(
 		d_fx_field,
@@ -866,6 +845,9 @@ D3Q19::~D3Q19() {
 	if (d_fx_field) cudaFree(d_fx_field);
 	if (d_fy_field) cudaFree(d_fy_field);
 	if (d_fz_field) cudaFree(d_fz_field);
+	if (d_drag) cudaFree(d_drag);
+	if (d_lift_y) cudaFree(d_lift_y);
+	if (d_lift_z) cudaFree(d_lift_z);
 }
 
 void D3Q19::step() {
@@ -906,7 +888,10 @@ void D3Q19::step() {
 	D3Q19_CUDA_CHECK(cudaMemset(
 		f_next,
 		0,
-		cells * D3Q19_NUM_FUNCTION * sizeof(float)));
+		cells * kNumDirections * sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(d_drag, 0, sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(d_lift_y, 0, sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(d_lift_z, 0, sizeof(float)));
 	stream_19<<<gridDim, blockDim>>>(
 		Nx,
 		Ny,
@@ -916,7 +901,10 @@ void D3Q19::step() {
 		f_sh,
 		ux_in,
 		uy_in,
-		uz_in
+		uz_in,
+		d_drag,
+		d_lift_y,
+		d_lift_z
 	);
 	D3Q19_CUDA_CHECK(cudaGetLastError());
 
@@ -928,9 +916,7 @@ void D3Q19::step() {
 		solid,
 		ux_in,
 		uy_in,
-		uz_in,
-		uy_time,
-		uz_time
+		uz_in
 	);
 	D3Q19_CUDA_CHECK(cudaGetLastError());
 
@@ -951,7 +937,38 @@ void D3Q19::step() {
 	);
 	D3Q19_CUDA_CHECK(cudaGetLastError());
 	D3Q19_CUDA_CHECK(cudaDeviceSynchronize());
-	this->CalculateVorticity();
+
+	float h_drag = 0.0f;
+	float h_lift_y = 0.0f;
+	float h_lift_z = 0.0f;
+	D3Q19_CUDA_CHECK(cudaMemcpy(
+		&h_drag, d_drag, sizeof(float), cudaMemcpyDeviceToHost));
+	D3Q19_CUDA_CHECK(cudaMemcpy(
+		&h_lift_y, d_lift_y, sizeof(float), cudaMemcpyDeviceToHost));
+	D3Q19_CUDA_CHECK(cudaMemcpy(
+		&h_lift_z, d_lift_z, sizeof(float), cudaMemcpyDeviceToHost));
+	drag_sum += static_cast<double>(h_drag);
+	lift_y_sum += static_cast<double>(h_lift_y);
+	lift_z_sum += static_cast<double>(h_lift_z);
+	++force_samples;
+}
+
+float D3Q19::MeanDragX() const {
+	return force_samples > 0
+		? static_cast<float>(drag_sum / static_cast<double>(force_samples))
+		: 0.0f;
+}
+
+float D3Q19::MeanLiftY() const {
+	return force_samples > 0
+		? static_cast<float>(lift_y_sum / static_cast<double>(force_samples))
+		: 0.0f;
+}
+
+float D3Q19::MeanLiftZ() const {
+	return force_samples > 0
+		? static_cast<float>(lift_z_sum / static_cast<double>(force_samples))
+		: 0.0f;
 }
 
 void D3Q19::CalculateVorticity() {
@@ -1039,4 +1056,6 @@ void D3Q19::CalculateVorticity() {
 			}
 		}
 	}
+}
+
 }

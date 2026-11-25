@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 
+namespace lbm::benchmark {
+
 namespace {
 
 __device__ __forceinline__
@@ -263,6 +265,8 @@ void SheddingStatistics19(
 
 __global__ void BenchmarkCollect19(
 	Benchmark::Probe* probes,
+	float* shedding_history,
+	float* scale_history,
 	int probe_count,
 	int Nx,
 	int Ny,
@@ -284,6 +288,10 @@ __global__ void BenchmarkCollect19(
 	}
 
 	Benchmark::Probe& probe = probes[index];
+	float* shedding =
+		shedding_history + index * Benchmark::HISTORY_SIZE;
+	float* scale =
+		scale_history + index * Benchmark::HISTORY_SIZE;
 	Benchmark::Result& result = probe.result;
 	result = Benchmark::Result{};
 	result.sample_step = current_step;
@@ -455,7 +463,7 @@ __global__ void BenchmarkCollect19(
 		int previous_index =
 			(probe.history_head + Benchmark::HISTORY_SIZE - 1)
 			% Benchmark::HISTORY_SIZE;
-		previous_size = probe.scale_history[previous_index];
+		previous_size = scale[previous_index];
 	}
 	if (probe.history_count > 0) {
 		result.vortex_growth =
@@ -464,8 +472,8 @@ __global__ void BenchmarkCollect19(
 
 	float shedding_signal =
 		shedding_axis == 2 ? center_uz : center_uy;
-	probe.shedding_history[probe.history_head] = shedding_signal;
-	probe.scale_history[probe.history_head] = result.vortex_size;
+	shedding[probe.history_head] = shedding_signal;
+	scale[probe.history_head] = result.vortex_size;
 	probe.history_head =
 		(probe.history_head + 1) % Benchmark::HISTORY_SIZE;
 	if (probe.history_count < Benchmark::HISTORY_SIZE) {
@@ -474,7 +482,7 @@ __global__ void BenchmarkCollect19(
 
 	result.sample_count = probe.history_count;
 	SheddingStatistics19(
-		probe.shedding_history,
+		shedding,
 		probe.history_count,
 		probe.history_head,
 		result.shedding_frequency,
@@ -539,11 +547,13 @@ Benchmark::Benchmark(
 	float uz_in,
 	STLLoader& loader,
 	float characteristic_length
-) : D3Q19(
+) : lbm::d3q19::D3Q19(
 	Nx, Ny, Nz, r, init_ux, init_uy, init_uz, init_rho,
 	fx_field, fy_field, fz_field,
 	glb_f, ux_in, uy_in, uz_in),
 	d_probes(nullptr),
+	d_shedding_history(nullptr),
+	d_scale_history(nullptr),
 	current_step(0),
 	shedding_axis(1),
 	characteristic_length(characteristic_length),
@@ -559,12 +569,28 @@ Benchmark::~Benchmark() {
 		cudaFree(d_probes);
 		d_probes = nullptr;
 	}
+	if (d_shedding_history) {
+		cudaFree(d_shedding_history);
+		d_shedding_history = nullptr;
+	}
+	if (d_scale_history) {
+		cudaFree(d_scale_history);
+		d_scale_history = nullptr;
+	}
 }
 
 void Benchmark::RegisterProbes() {
 	if (d_probes) {
 		cudaFree(d_probes);
 		d_probes = nullptr;
+	}
+	if (d_shedding_history) {
+		cudaFree(d_shedding_history);
+		d_shedding_history = nullptr;
+	}
+	if (d_scale_history) {
+		cudaFree(d_scale_history);
+		d_scale_history = nullptr;
 	}
 
 	if (probes.empty()) {
@@ -579,6 +605,19 @@ void Benchmark::RegisterProbes() {
 		probes.data(),
 		probes.size() * sizeof(Probe),
 		cudaMemcpyHostToDevice));
+
+	const std::size_t history_elements =
+		probes.size() * static_cast<std::size_t>(HISTORY_SIZE);
+	D3Q19_CUDA_CHECK(cudaMalloc(
+		reinterpret_cast<void**>(&d_shedding_history),
+		history_elements * sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMalloc(
+		reinterpret_cast<void**>(&d_scale_history),
+		history_elements * sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(
+		d_shedding_history, 0, history_elements * sizeof(float)));
+	D3Q19_CUDA_CHECK(cudaMemset(
+		d_scale_history, 0, history_elements * sizeof(float)));
 }
 
 void MakeQuadrotorProbes(const STLLoader& loader, Benchmark& benchmark) {
@@ -612,53 +651,46 @@ void MakeQuadrotorProbes(const STLLoader& loader, Benchmark& benchmark) {
 	const float span_y = max_y - min_y;
 	const float span_z = max_z - min_z;
 
-	const float rotor_offset_x = 0.25f * span_x;
 	const float rotor_offset_z = 0.25f * span_z;
 	const float rotor_y = center_y + 0.25f * span_y;
-	const float wake_offset = std::max(4.0f, 0.08f * span_x);
 
 	const float grid_center_x = (benchmark.Nx - 1) * 0.5f;
 	const float grid_center_y = (benchmark.Ny - 1) * 0.5f;
 	const float grid_center_z = (benchmark.Nz - 1) * 0.5f;
 
-	const Benchmark::Vector3 rotor_centers[4] = {
-		{
-			center_x - rotor_offset_x,
-			rotor_y,
-			center_z - rotor_offset_z
-		},
-		{
-			center_x - rotor_offset_x,
-			rotor_y,
-			center_z + rotor_offset_z
-		},
-		{
-			center_x + rotor_offset_x,
-			rotor_y,
-			center_z + rotor_offset_z
-		},
-		{
-			center_x + rotor_offset_x,
-			rotor_y,
-			center_z - rotor_offset_z
-		}
+	// All probes are placed on one downstream plane:
+	// x = grid center + span_x, i.e. 0.5 span behind the trailing edge.
+	const float wake_x = grid_center_x + span_x;
+
+	// Four distinct points: 2 spanwise rotor lines x 2 vertical offsets.
+	const float probe_y[2] = {
+		rotor_y,
+		rotor_y + 0.15f * span_y
+	};
+	const float probe_z[2] = {
+		center_z - rotor_offset_z,
+		center_z + rotor_offset_z
 	};
 
 	benchmark.probes.clear();
 	benchmark.probes.reserve(4);
-	for (const Benchmark::Vector3& rotor : rotor_centers) {
-		Benchmark::Probe probe{};
-		probe.coordinate = {
-			std::roundf(rotor.x - center_x + grid_center_x + wake_offset),
-			std::roundf(rotor.y - center_y + grid_center_y),
-			std::roundf(rotor.z - center_z + grid_center_z)
-		};
-		benchmark.probes.push_back(probe);
+	for (int iy = 0; iy < 2; iy++) {
+		for (int iz = 0; iz < 2; iz++) {
+			Benchmark::Probe& probe = benchmark.probes.emplace_back();
+			probe.coordinate = {
+				std::roundf(wake_x),
+				std::roundf(probe_y[iy] - center_y + grid_center_y),
+				std::roundf(probe_z[iz] - center_z + grid_center_z)
+			};
+			probe.history_count = 0;
+			probe.history_head = 0;
+			probe.vortex_persistence = 0;
+		}
 	}
 }
 
 void Benchmark::step() {
-	D3Q19::step();
+	lbm::d3q19::D3Q19::step();
 	current_step++;
 
 	if (probes.empty()) {
@@ -666,6 +698,15 @@ void Benchmark::step() {
 	}
 
 	Collect();
+
+	const float drag_x = MeanDragX();
+	const float drag_y = MeanLiftY();
+	const float drag_z = MeanLiftZ();
+	for (Probe& probe : probes) {
+		probe.result.drag_x = drag_x;
+		probe.result.drag_y = drag_y;
+		probe.result.drag_z = drag_z;
+	}
 }
 
 void Benchmark::Collect() {
@@ -675,6 +716,8 @@ void Benchmark::Collect() {
 
 	BenchmarkCollect19<<<block_count, block_size>>>(
 		d_probes,
+		d_shedding_history,
+		d_scale_history,
 		probe_count,
 		Nx,
 		Ny,
@@ -714,4 +757,6 @@ void Benchmark::SetSheddingAxis(int axis) {
 
 int Benchmark::GetCurrentStep() const {
 	return current_step;
+}
+
 }

@@ -11,7 +11,7 @@
 #include <assimp/postprocess.h>
 
 #include "D3Q19.cuh"
-class D3Q19;
+namespace lbm::d3q19 { class D3Q19; }
 
 constexpr float EPS = 1e-7f;
 
@@ -32,5 +32,5 @@ class STLLoader {
 		const aiScene* scene;
 		std::vector<Triangle> triangles;
 		STLLoader(const char* path,float Scale);
-		void Draw(D3Q19& Grid);
+		void Draw(lbm::d3q19::D3Q19& Grid);
 };

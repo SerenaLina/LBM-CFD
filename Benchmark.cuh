@@ -4,9 +4,11 @@
 
 class STLLoader;
 
-class Benchmark : public D3Q19 {
+namespace lbm::benchmark {
+
+class Benchmark : public lbm::d3q19::D3Q19 {
 public:
-    static constexpr int HISTORY_SIZE = 256;
+    static constexpr int HISTORY_SIZE = 1024;
     static constexpr int Q_BINS = 8;
     static constexpr int OCTANTS = 8;
     static constexpr int NEIGHBOR_RADIUS = 3;
@@ -52,6 +54,10 @@ public:
         float wake_velocity_deficit;
         float wake_velocity_deficit_ratio;
         float incoming_flow_disturbance;
+
+        float drag_x;
+        float drag_y;
+        float drag_z;
     };
 
     class Probe {
@@ -59,8 +65,6 @@ public:
         Vector3 coordinate;
         Result result;
 
-        float shedding_history[HISTORY_SIZE];
-        float scale_history[HISTORY_SIZE];
         int history_count;
         int history_head;
         int vortex_persistence;
@@ -105,6 +109,8 @@ private:
     void Collect();
 
     Probe* d_probes;
+    float* d_shedding_history;
+    float* d_scale_history;
     int current_step;
     int shedding_axis;
     float characteristic_length;
@@ -114,3 +120,5 @@ private:
 };
 
 void MakeQuadrotorProbes(const STLLoader& loader, Benchmark& benchmark);
+
+}

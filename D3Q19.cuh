@@ -6,12 +6,6 @@
 #include <vector>
 #include <cstddef>
 
-#define D3Q19_NUM_FUNCTION 19
-#ifndef MAX_STEPS
-#define MAX_STEPS 3000
-#endif
-#define D3Q19_MAX_STEPS MAX_STEPS
-
 #ifndef CUDA_CHECK
 #define CUDA_CHECK(call) do {                                    \
     cudaError_t err = (call);                                    \
@@ -24,6 +18,10 @@
 #endif
 
 #define D3Q19_CUDA_CHECK(call) CUDA_CHECK(call)
+
+namespace lbm::d3q19 {
+
+inline constexpr int kNumDirections = 19;
 
 class D3Q19 {
 public:
@@ -68,8 +66,8 @@ public:
     float* omega_x;
     float* omega_y;
     float* omega_z;
-    e e_i[D3Q19_NUM_FUNCTION]{};
-    float w_i[D3Q19_NUM_FUNCTION]{};
+    e e_i[kNumDirections]{};
+    float w_i[kNumDirections]{};
 
     D3Q19(int Nx, int Ny, int Nz, float r, float init_ux, float init_uy,
         float init_uz, float init_rho, float* fx_field, float* fy_field,
@@ -81,9 +79,23 @@ public:
     D3Q19& operator=(const D3Q19&) = delete;
 
     void step();
+    void CalculateVorticity();
+
+    float MeanDragX() const;
+    float MeanLiftY() const;
+    float MeanLiftZ() const;
 
 private:
     void initialize_ptr();
     void initialize();
-    void CalculateVorticity();
+
+    float* d_drag = nullptr;
+    float* d_lift_y = nullptr;
+    float* d_lift_z = nullptr;
+    double drag_sum = 0.0;
+    double lift_y_sum = 0.0;
+    double lift_z_sum = 0.0;
+    long long force_samples = 0;
 };
+
+}
