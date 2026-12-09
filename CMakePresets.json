@@ -6,74 +6,48 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "installDir": "${sourceDir}/out/install/${presetName}",
       "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_CXX_COMPILER": "cl.exe",
-        "CMAKE_CUDA_COMPILER": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2/bin/nvcc.exe",
         "CMAKE_CUDA_HOST_COMPILER": "cl.exe",
-        "CMAKE_CUDA_ARCHITECTURES": "89",
-        "CMAKE_TOOLCHAIN_FILE": "D:/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "VTK_DIR": "D:/vcpkg/installed/x64-windows/share/vtk",
-        "CUDA_PATH": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2"
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
       },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
-      },
-      "toolset": {
-        "value": "version=14.50",
-        "strategy": "external"
-      },
-      "environment": {
-        "CUDA_PATH": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2"
-      },
-      "vendor": {
-        "microsoft.com/VisualStudioSettings/CMake/1.0": {
-          "hostOS": ["Windows"],
-          "intelliSenseMode": "windows-msvc-x64",
-          "intelliSenseOptions": {
-            "useCompilerDefaults": true,
-            "additionalCompilerArgs": [
-              "/I",
-              "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2/include",
-              "/I",
-              "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.2/include/cccl"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "name": "x64-debug",
-      "displayName": "x64 Debug",
-      "inherits": "windows-base",
-      "architecture": {
-        "value": "x64",
-        "strategy": "external"
-      },
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PROJECT_TOP_LEVEL_INCLUDES": "$env{VSINSTALLDIR}Common7/IDE/CommonExtensions/Microsoft/CMake/cmake/Microsoft/SegmentHeap.cmake"
       }
     },
     {
       "name": "x64-release",
-      "displayName": "x64 Release",
-      "inherits": "x64-debug",
+      "displayName": "Windows x64 Release",
+      "inherits": "windows-base",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      }
+    },
+    {
+      "name": "x64-debug",
+      "displayName": "Windows x64 Debug",
+      "inherits": "windows-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Debug"
+      },
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "cuda-debug",
-      "configurePreset": "x64-debug"
+      "name": "release",
+      "configurePreset": "x64-release"
     },
     {
-      "name": "cuda-release",
-      "configurePreset": "x64-release"
+      "name": "debug",
+      "configurePreset": "x64-debug"
     }
   ]
 }
