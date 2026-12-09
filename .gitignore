@@ -1,4 +1,3 @@
-
 # Visual Studio
 .vs/
 *.user
@@ -29,14 +28,11 @@ cmake_install.cmake
 Makefile
 compile_commands.json
 
-# Debug and logs
+# Debug, logs and profiler output
 *.log
 *.tmp
-*.pdf
-*.csv
 *.ncu-rep
-*.png
-
+*.vti
 
 # OS
 .DS_Store
