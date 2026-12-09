@@ -8,16 +8,12 @@
 #include <vtkFloatArray.h>
 #include <vtkNew.h>
 #include <vtkXMLImageDataWriter.h>
-#include <condition_variable>
-#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <memory>
-#include <mutex>
 #include <sstream>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -39,113 +35,14 @@ struct D3Q19Snapshot {
     std::vector<lbm::benchmark::Benchmark::Probe> probes;
 };
 
-class D3Q19AsyncWriter {
-public:
-    explicit D3Q19AsyncWriter(
-        std::size_t max_queue = 16,
-        std::size_t consumer_count = 4
-    ) : max_queue_(max_queue), consumer_count_(consumer_count) {
-    }
 
-    ~D3Q19AsyncWriter() {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            stopping_ = true;
-        }
-        queue_ready_.notify_all();
-        queue_space_.notify_all();
-        for (std::thread& worker : workers_) {
-            if (worker.joinable()) {
-                worker.join();
-            }
-        }
-    }
-
-    void Submit(D3Q19Snapshot&& snapshot) {
-        std::unique_lock<std::mutex> lock(mutex_);
-        if (!started_) {
-            for (std::size_t i = 0; i < consumer_count_; i++) {
-                workers_.emplace_back(&D3Q19AsyncWriter::Run, this);
-            }
-            started_ = true;
-        }
-
-        queue_space_.wait(lock, [this] {
-            return stopping_ || queue_.size() < max_queue_;
-        });
-        if (stopping_) {
-            return;
-        }
-
-        queue_.push_back(std::move(snapshot));
-        queue_ready_.notify_all();
-    }
-
-    void Wait() {
-        std::unique_lock<std::mutex> lock(mutex_);
-        drained_.wait(lock, [this] {
-            return queue_.empty() && active_writers_ == 0;
-        });
-    }
-
-private:
-    void Run() {
-        while (true) {
-            D3Q19Snapshot snapshot;
-            {
-                std::unique_lock<std::mutex> lock(mutex_);
-                queue_ready_.wait(lock, [this] {
-                    return stopping_ || !queue_.empty();
-                });
-                if (queue_.empty()) {
-                    break;
-                }
-
-                snapshot = std::move(queue_.front());
-                queue_.pop_front();
-                active_writers_++;
-                queue_space_.notify_one();
-            }
-
-            WriteSnapshot(snapshot);
-
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                active_writers_--;
-                if (queue_.empty() && active_writers_ == 0) {
-                    drained_.notify_all();
-                }
-            }
-        }
-
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (queue_.empty() && active_writers_ == 0) {
-            drained_.notify_all();
-        }
-    }
-
-    void WriteSnapshot(const D3Q19Snapshot& snapshot);
-
-    std::mutex mutex_;
-    std::condition_variable queue_ready_;
-    std::condition_variable queue_space_;
-    std::condition_variable drained_;
-    std::deque<D3Q19Snapshot> queue_;
-    std::vector<std::thread> workers_;
-    std::size_t max_queue_;
-    std::size_t consumer_count_;
-    bool started_ = false;
-    bool stopping_ = false;
-    std::size_t active_writers_ = 0;
-};
-
-void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
+void WriteSnapshot(const D3Q19Snapshot& snapshot) {
     const int n =
         snapshot.dimensions[0]
         * snapshot.dimensions[1]
         * snapshot.dimensions[2];
 
-    std::filesystem::create_directories("D:/projects/LBM-CFD/output");
+    std::filesystem::create_directories("output");
 
     vtkNew<vtkImageData> image;
     vtkNew<vtkFloatArray> valArray;
@@ -237,7 +134,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     pointData->SetActiveVectors("velocity");
 
     std::ostringstream filename;
-    filename << "D:/projects/LBM-CFD/output/rho_"
+    filename << "output/rho_"
         << std::setw(6) << std::setfill('0')
         << snapshot.step << ".vti";
 
@@ -246,7 +143,7 @@ void D3Q19AsyncWriter::WriteSnapshot(const D3Q19Snapshot& snapshot) {
     bool written = writer->Write() != 0;
 
     std::ostringstream bench_filename;
-    bench_filename << "D:/projects/LBM-CFD/output/rho_"
+    bench_filename << "output/rho_"
         << std::setw(6) << std::setfill('0')
         << snapshot.step << ".csv";
 
@@ -368,7 +265,6 @@ struct Vtk_D3Q19::Impl {
     vtkNew<vtkFloatArray> omegaArray;
     vtkNew<vtkFloatArray> solidArray;
     vtkNew<vtkXMLImageDataWriter> writer;
-    std::unique_ptr<D3Q19AsyncWriter> async_writer;
 };
 
 Vtk_D2Q9::Vtk_D2Q9(D2Q9& grid) : grid(grid), impl(new Impl) {
@@ -475,7 +371,6 @@ Vtk_D3Q19::Vtk_D3Q19(lbm::d3q19::D3Q19& grid)
     impl->solidArray->SetName("solid");
     impl->solidArray->SetNumberOfComponents(1);
     impl->solidArray->SetNumberOfTuples(n);
-    impl->async_writer = std::make_unique<D3Q19AsyncWriter>(4,1);
 }
 
 Vtk_D3Q19::Vtk_D3Q19(lbm::benchmark::Benchmark& grid)
@@ -488,9 +383,7 @@ Vtk_D3Q15::~Vtk_D3Q15() { delete impl; }
 Vtk_D3Q19::~Vtk_D3Q19() { delete impl; }
 
 void Vtk_D3Q19::Wait() {
-    if (impl->async_writer) {
-        impl->async_writer->Wait();
-    }
+    // Serial write: nothing to wait for.
 }
 
 void Vtk_D2Q9::Draw(int step) {
@@ -510,7 +403,7 @@ void Vtk_D2Q9::Draw(int step) {
     impl->image->GetPointData()->AddArray(impl->valArray);
     impl->image->GetPointData()->AddArray(impl->uxArray);
     std::ostringstream filename;
-    filename << "D:/projects/LBM-CFD/output/rho_" << std::setw(6) << std::setfill('0') << step << ".vti";
+    filename << "output/rho_" << std::setw(6) << std::setfill('0') << step << ".vti";
     impl->writer->SetFileName(filename.str().c_str());
     impl->writer->SetInputData(impl->image);
     std::cout << "Step: " << step << ", Write result: " << impl->writer->Write() << ", File: " << filename.str() << '\n';
@@ -578,7 +471,7 @@ void Vtk_D3Q15::Draw(int step) {
 
     std::ostringstream filename;
 
-    filename << "D:/projects/LBM-CFD/output/rho_"
+    filename << "output/rho_"
         << std::setw(6) << std::setfill('0')
         << step << ".vti";
 
@@ -629,5 +522,5 @@ void Vtk_D3Q19::Draw(int step) {
         snapshot.probes = benchmark->probes;
     }
 
-    impl->async_writer->Submit(std::move(snapshot));
+    WriteSnapshot(snapshot);
 }

@@ -10,6 +10,30 @@
 #include <assimp/postprocess.h>
 #include "STLLoader.cuh"
 
+#include <filesystem>
+#include <string>
+
+namespace {
+
+// The demo can be started from the repository root or from a build
+// directory, so try the usual relative locations before giving up.
+std::string ResolveStlPath() {
+	const std::filesystem::path candidates[] = {
+		"stl/quadrotor.stl",
+		"../stl/quadrotor.stl",
+		"../../stl/quadrotor.stl",
+		"../../../stl/quadrotor.stl",
+	};
+	for (const auto& candidate : candidates) {
+		if (std::filesystem::exists(candidate)) {
+			return candidate.string();
+		}
+	}
+	return candidates[0].string();
+}
+
+}  // namespace
+
 int main() {
 	lbm::GridConfig config;
 	config.Nx = 26;
@@ -30,10 +54,12 @@ int main() {
 
 	config.max_steps = 20;
 
-	// 特征长度用于 Strouhal 数计算
+	// Characteristic length used for the Strouhal number.
 	config.characteristic_length = 39.815f;
 
-	STLLoader loader("../../../stl/file-1688306177024.stl", 1.0f);
+	const std::string stl_path = ResolveStlPath();
+	std::cout << "STL: " << stl_path << '\n';
+	STLLoader loader(stl_path.c_str(), 1.0f);
 	config.stl_loader = &loader;
 
 	lbm::Grid grid(lbm::GridType::D3Q19_BENCHMARK, std::move(config));
@@ -50,7 +76,7 @@ int main() {
 		v.Draw(step);
 	}
 
-	Analyzer a("D:/projects/LBM-CFD/output/", [&v] { v.Wait(); });
+	Analyzer a("output/", [&v] { v.Wait(); });
 	a.analyze();
 	return 0;
 }
